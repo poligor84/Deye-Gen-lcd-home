@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.2.0";
+  const version = "GEN 3.3.0";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -540,7 +540,11 @@
     { name: "load", from: [235, 150], bendX: 259, to: [285, 200] },
   ];
 
-  const genWireLayout = [...wireLayout, { name: "gen-battery", from: [202, 170], to: [202, 199] }];
+  const genWireLayout = [
+    ...wireLayout,
+    { name: "gen-battery", from: [202, 170], to: [202, 199] },
+    { name: "gen-home", from: [202, 114], to: [202, 95] },
+  ];
 
   const batterySocField = { key: "soc", label: "Заряд АКБ", unit: "%" };
   const inverterColumns = [0, 1, 2].map(index => ({ prefix: `inv${index}`, label: `#${index + 1}` }));
@@ -1031,9 +1035,10 @@
   function wire({ name, from, bendX, to }) {
     const vertical = bendX === undefined;
     const path = vertical ? `M${from.join(" ")}V${to[1]}` : `M${from.join(" ")}H${bendX}V${to[1]}H${to[0]}`;
+    const angle = to[1] > from[1] ? 90 : -90;
     const arrows = vertical
-      ? `<g transform="rotate(90 ${to.join(" ")})">${flowArrows(to, to[0] - 1, "forward")}</g>
-        <g transform="rotate(-90 ${from.join(" ")})">${flowArrows(from, from[0] - 1, "backward")}</g>`
+      ? `<g transform="rotate(${angle} ${to.join(" ")})">${flowArrows(to, to[0] - 1, "forward")}</g>
+        <g transform="rotate(${-angle} ${from.join(" ")})">${flowArrows(from, from[0] - 1, "backward")}</g>`
       : flowArrows(to, bendX, "forward") + flowArrows(from, bendX, "backward");
     return `<g class="wire" data-wire="${name}" data-flow="off">
       <path class="wire-track" d="${path}"/>
@@ -1062,11 +1067,20 @@
       aria-haspopup="dialog" aria-label="Акумулятор" ${textAttributes(label, "label")} data-gen-battery>
       <title ${textAttributes(label)}>Акумулятор</title>
       <rect class="hit" x="-35" y="-23" width="110" height="45" rx="5" fill="transparent"/>
-      <image x="-23" y="-23" width="46" height="46" href="${picture3d("battery", false)}" data-gen-battery-image aria-hidden="true"/>
+      <image x="-23" y="-23" width="46" height="46" href="${picture3d("battery", false)}" data-gen-picture="battery" aria-hidden="true"/>
       <rect x="25" y="-7" width="47" height="16" rx="5" fill="#172a2d" fill-opacity=".93" aria-hidden="true"/>
       <text class="gen-battery-soc" x="48.5" y="4" data-gen-battery-soc>—</text>
       <text class="gen-battery-label" y="32" ${textAttributes(label)}>Акумулятор</text>
       <text class="gen-battery-power" y="43" data-gen-battery-power>—</text>
+    </g>`;
+  }
+
+  function genHomeMarkup() {
+    const label = pair("Home", "Будинок");
+    return `<g class="gen-home" transform="translate(202 71)" data-gen-home>
+      <image x="-24" y="-24" width="48" height="48" href="${picture3d("house", false)}" data-gen-picture="house" aria-hidden="true"/>
+      <text class="gen-home-label" x="26" y="0" ${textAttributes(label)}>Будинок</text>
+      <text class="gen-home-power" x="26" y="14" data-gen-home-power>—</text>
     </g>`;
   }
 
@@ -2165,13 +2179,14 @@
     .screen[data-grid-inverter] [data-gear] { display:none; }
     .gen-battery text { text-anchor:middle; pointer-events:none; }
     .gen-battery-soc { fill:#b5f9bb; font-size:10px; font-weight:750; }
-    .gen-battery-label,.gen-battery-power { fill:#242a20; font-size:9px; font-weight:700; }
-    .gen-battery-power { font-size:10px; }
-    :host([data-appearance="dark"]) :is(.gen-battery-label,.gen-battery-power) { fill:var(--dark-display-ink); }
-    :host([data-look="3d"][data-scene="scene"]) .screen :is(.gen-battery-label,.gen-battery-power) {
+    .screen[data-hide-gen-labels] :is(.inverter-label,.gen-battery-label) { display:none; }
+    .gen-battery-label,.gen-battery-power,.gen-home-label,.gen-home-power { fill:#242a20; font-size:9px; font-weight:700; }
+    .gen-battery-power,.gen-home-power { font-size:10px; }
+    :host([data-appearance="dark"]) :is(.gen-battery-label,.gen-battery-power,.gen-home-label,.gen-home-power) { fill:var(--dark-display-ink); }
+    :host([data-look="3d"][data-scene="scene"]) .screen :is(.gen-battery-label,.gen-battery-power,.gen-home-label,.gen-home-power) {
       fill:#fff; paint-order:stroke; stroke:#192321; stroke-width:2px; stroke-linejoin:round;
     }
-    @media (prefers-reduced-motion: reduce) { [data-wire="gen-battery"] .dot { display:none; } }
+    @media (prefers-reduced-motion: reduce) { :is([data-wire="gen-battery"],[data-wire="gen-home"]) .dot { display:none; } }
     [data-ap-tab="workshop"][hidden] { display:none; }
     [data-clock-tap],[data-open-about] { touch-action:manipulation; }
     .about {
@@ -5989,7 +6004,7 @@ ${gridStyles}
             <circle class="hit" cx="202" cy="142" r="28" fill="transparent"/>
           </g>
           ${layout.map(item => gauge(item, gridInverter)).join("")}
-          ${gridInverter ? genBatteryMarkup() : ""}
+          ${gridInverter ? genHomeMarkup() + genBatteryMarkup() : ""}
           ${generatorMarkup()}
           ${microMarkup()}
           <text class="card-name" x="202" y="42" text-anchor="middle" data-card-name></text>
@@ -8233,7 +8248,8 @@ ${gridStyles}
     constructor() {
       super(gridInverterLayout);
       const battery = this.shadowRoot.querySelector("[data-gen-battery]");
-      this.genBatteryImage = battery.querySelector("[data-gen-battery-image]");
+      this.genPictures = this.screen.querySelectorAll("[data-gen-picture]");
+      this.genHomePower = this.screen.querySelector("[data-gen-home-power]");
       this.genBatterySoc = battery.querySelector("[data-gen-battery-soc]");
       this.genBatteryPower = battery.querySelector("[data-gen-battery-power]");
       onActivate(battery, () => this.showEntity(this.config?.battery_power || this.config?.battery_soc));
@@ -8257,6 +8273,7 @@ ${gridStyles}
         { key: "battery_soc", label: "Заряд (%) або напруга (В) акумулятора", english: "Battery charge (%) or voltage (V)" },
         { key: "invert_battery", label: "Змінити знак потужності акумулятора", english: "Invert battery power", selector: { boolean: {} } },
         { key: "inverter_status", label: "Стан інвертора", english: "Inverter status" },
+        { key: "hide_device_labels", label: "Приховати підписи інверторів і акумулятора", english: "Hide inverter and battery labels", selector: { boolean: {} } },
       ];
       const labels = Object.fromEntries(fields.map(({ key, label, english }) => [key, pair(english, label)]));
       return {
@@ -8303,12 +8320,21 @@ ${gridStyles}
       const batteryPower = signed(watts(states[this.config.battery_power]), this.config.invert_battery === true);
       const batteryCharge = states[this.config.battery_soc];
       const batteryVoltage = socInVolts(batteryCharge) ? reading(batteryCharge) : null;
-      const batteryPicture = picture3d("battery", states["sun.sun"]?.state === "below_horizon");
-      if (this.genBatteryImage.getAttribute("href") !== batteryPicture) this.genBatteryImage.setAttribute("href", batteryPicture);
+      const night = states["sun.sun"]?.state === "below_horizon";
+      for (const image of this.genPictures) {
+        const picture = picture3d(image.dataset.genPicture, night);
+        if (image.getAttribute("href") !== picture) image.setAttribute("href", picture);
+      }
+      this.screen.toggleAttribute("data-hide-gen-labels", this.config.hide_device_labels === true);
+      const homeInputs = [gridOff ? 0 : grid, powers.hybrid_inverter_power, powers.grid_inverter_power];
+      const homePower = homeInputs.includes(null) ? null : Math.max(0, homeInputs.reduce((sum, power) => sum + power, 0));
+      this.setFlow("gen-home", homePower);
+      const kw = this.t("kW", "кВт");
+      this.genHomePower.textContent = homePower === null ? "—" : `${formatPower(homePower)} ${kw}`;
       this.setFlow("gen-battery", signed(batteryPower, true));
       this.genBatterySoc.textContent = batteryVoltage === null ? percent(charge(batteryCharge))
         : `${(preferEnglish(this.config) ? englishMeasurementFormat : measurementFormat).format(batteryVoltage)} ${this.t("V", "В")}`;
-      this.genBatteryPower.textContent = batteryPower === null ? "—" : `${formatPower(batteryPower)} ${this.t("kW", "кВт")}`;
+      this.genBatteryPower.textContent = batteryPower === null ? "—" : `${formatPower(batteryPower)} ${kw}`;
       this.screen.dataset.gridFlow = gridOff || grid === null || Math.abs(grid) < flowThreshold ? "idle" : grid < 0 ? "export" : "import";
       this.updateStatus(states, Object.values(powers));
       this.cardName.textContent = typeof this.config.name === "string" ? this.config.name : "GEN";
