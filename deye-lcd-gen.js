@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.3.3";
+  const version = "GEN 3.3.4";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -541,7 +541,7 @@
   ];
 
   const genWireLayout = [
-    { name: "solar", from: [25, 83], bendX: 12, to: [25, 204] },
+    { name: "solar", from: [114, 99], bendX: 133, to: [106, 178] },
     ...wireLayout.slice(1),
     { name: "gen-battery", from: [115, 210], bendX: 148, to: [181, 222] },
     { name: "gen-home", from: [202, 114], to: [202, 95] },
