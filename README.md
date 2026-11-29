@@ -16,11 +16,15 @@ type: custom:deye-lcd-gen
 pv_power: sensor.solar_power
 grid_power: sensor.grid_power
 hybrid_inverter_power: sensor.hybrid_output_power
+battery_power: sensor.battery_power
+battery_soc: sensor.battery_soc
 grid_inverter_power: sensor.grid_inverter_output_power
 inverter_status: sensor.grid_inverter_status
 ```
 
 Підставте власні ID сутностей. Картка приймає покази потужності у Вт і кВт. Сенсор стану для центральної кнопки необов'язковий. Якщо сенсор мережі показує імпорт від'ємним числом, додайте `invert_grid: true`.
+
+Акумулятор розташований під кружечком стану, між двома інверторами. За замовчуванням додатна потужність АКБ означає розряд (рух угору), від’ємна — заряд (рух униз). Якщо сенсор має зворотний знак, додайте `invert_battery: true`. Без показу потужності або коли потік нижче 5 Вт лінія стоїть. Для відсотка заряду можна окремо вибрати `battery_soc`.
 
 Для ручного встановлення скопіюйте JS і всі `3d-*.webp` в одну папку `/config/www/deye-lcd-gen/` та додайте `/local/deye-lcd-gen/deye-lcd-gen.js` як ресурс **JavaScript Module**.
 

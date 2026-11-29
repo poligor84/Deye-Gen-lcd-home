@@ -2,6 +2,8 @@
  * deye-lcd-gen — custom card for Home Assistant, adapted from Deye · LCD ТЕХНіКА
  * Author: channel «ТЕХНіКА» — https://www.youtube.com/@TEXHiKA2024
  * Source: https://github.com/hrudkaav/deye-lcd-tehnika
+ * License: CC BY-NC-SA 4.0 — https://creativecommons.org/licenses/by-nc-sa/4.0/
+ * Adapted for two inverters, GEN 3D scenes and a central battery display.
  */
 (() => {
   const cardTag = "deye-lcd-gen";
@@ -10,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.0.1";
+  const version = "GEN 3.1.0";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -537,6 +539,8 @@
     { name: "load", from: [235, 150], bendX: 259, to: [285, 200] },
   ];
 
+  const genWireLayout = [...wireLayout, { name: "gen-battery", from: [202, 170], to: [202, 197] }];
+
   const batterySocField = { key: "soc", label: "Заряд АКБ", unit: "%" };
   const inverterColumns = [0, 1, 2].map(index => ({ prefix: `inv${index}`, label: `#${index + 1}` }));
   detailBreakdowns.push({ key: "inverters", title: "Окремі інвертори", columns: inverterColumns,
@@ -1023,11 +1027,16 @@
       <path class="technika-only technika-arrow ${direction}" d="M${x} ${y}L${tail} ${y - 3.8}L${notch} ${y}L${tail} ${y + 3.8}Z"/>`;
   }
 
-  function wire({ name, from, bendX, to }, index) {
-    const path = `M${from.join(" ")}H${bendX}V${to[1]}H${to[0]}`;
+  function wire({ name, from, bendX, to }) {
+    const vertical = bendX === undefined;
+    const path = vertical ? `M${from.join(" ")}V${to[1]}` : `M${from.join(" ")}H${bendX}V${to[1]}H${to[0]}`;
+    const arrows = vertical
+      ? `<g transform="rotate(90 ${to.join(" ")})">${flowArrows(to, to[0] - 1, "forward")}</g>
+        <g transform="rotate(-90 ${from.join(" ")})">${flowArrows(from, from[0] - 1, "backward")}</g>`
+      : flowArrows(to, bendX, "forward") + flowArrows(from, bendX, "backward");
     return `<g class="wire" data-wire="${name}" data-flow="off">
       <path class="wire-track" d="${path}"/>
-      ${flowArrows(to, bendX, "forward")}${flowArrows(from, bendX, "backward")}
+      ${arrows}
       <circle class="classic-only dot forward" r="2.8"><animateMotion dur="2s" path="${path}" repeatCount="indefinite"/></circle>
       <circle class="classic-only dot backward" r="2.8"><animateMotion dur="2s" path="${path}" repeatCount="indefinite" calcMode="linear" keyTimes="0;1" keyPoints="1;0"/></circle>
       <g class="technika-only flow-layer" aria-hidden="true"></g>
@@ -1043,6 +1052,23 @@
           <path class="ox-core" d="M-4.5 -4.5 4.5 4.5M4.5 -4.5 -4.5 4.5"/>
         </g>
       </g>` : ""}
+    </g>`;
+  }
+
+  function genBatteryMarkup() {
+    const label = pair("Battery", "Акумулятор");
+    return `<g class="gen-battery" transform="translate(202 215)" role="button" tabindex="0"
+      aria-haspopup="dialog" aria-label="Акумулятор" ${textAttributes(label, "label")} data-gen-battery>
+      <title ${textAttributes(label)}>Акумулятор</title>
+      <rect class="hit" x="-37" y="-18" width="74" height="67" rx="5" fill="transparent"/>
+      <g aria-hidden="true">
+        <path d="M-12-13v-4h7v4m10 0v-4h7v4" fill="#bbc6ca" stroke="#26363a" stroke-width="1"/>
+        <rect x="-21" y="-13" width="42" height="26" rx="5" fill="#c9d4d8" stroke="#26363a" stroke-width="1.3"/>
+        <rect x="-17" y="-8" width="34" height="16" rx="3" fill="#172a2d"/>
+        <text class="gen-battery-soc" y="3" data-gen-battery-soc>—</text>
+      </g>
+      <text class="gen-battery-label" y="25" ${textAttributes(label)}>Акумулятор</text>
+      <text class="gen-battery-power" y="40" data-gen-battery-power>—</text>
     </g>`;
   }
 
@@ -2139,6 +2165,15 @@
     .inverter-label { fill:#242a20; font-size:9px; font-weight:600; pointer-events:none; }
     :host([data-appearance="dark"]) .inverter-label { fill:var(--dark-display-ink); }
     .screen[data-grid-inverter] [data-gear] { display:none; }
+    .gen-battery text { text-anchor:middle; pointer-events:none; }
+    .gen-battery-soc { fill:#b5f9bb; font-size:10px; font-weight:750; }
+    .gen-battery-label,.gen-battery-power { fill:#242a20; font-size:9px; font-weight:700; }
+    .gen-battery-power { font-size:12px; }
+    :host([data-appearance="dark"]) :is(.gen-battery-label,.gen-battery-power) { fill:var(--dark-display-ink); }
+    :host([data-look="3d"][data-scene="scene"]) .screen :is(.gen-battery-label,.gen-battery-power) {
+      fill:#fff; paint-order:stroke; stroke:#192321; stroke-width:2px; stroke-linejoin:round;
+    }
+    @media (prefers-reduced-motion: reduce) { [data-wire="gen-battery"] .dot { display:none; } }
     [data-ap-tab="workshop"][hidden] { display:none; }
     [data-clock-tap],[data-open-about] { touch-action:manipulation; }
     .about {
@@ -5846,6 +5881,7 @@ ${gridStyles}
     constructor(layout = gaugeLayout) {
       super();
       const gridInverter = layout === gridInverterLayout;
+      const wires = gridInverter ? genWireLayout : wireLayout;
       this.gridInverter = gridInverter;
       const centerLabel = gridInverter ? pair("GEN · Inverter status", "GEN · Стан інвертора") : pair("About Deye LCD", "Про картку Deye LCD");
       this.deviceColorScheme = window.matchMedia?.("(prefers-color-scheme: dark)");
@@ -5940,7 +5976,7 @@ ${gridStyles}
             <g class="classic-only">${gearIcon}</g>
             <g class="technika-only" aria-hidden="true">${technikaGear(false)}${technikaGear(true)}</g>
           </g>
-          ${wireLayout.map(wire).join("")}
+          ${wires.map(wire).join("")}
           <circle class="status" cx="202" cy="142" r="25" fill="${screenWhite}"/>
           <circle class="technika-only status-ring" cx="202" cy="142" r="21.75" fill="none" stroke="#719482" stroke-width=".7" aria-hidden="true"/>
           <g class="look3d-only ring3d" aria-hidden="true">
@@ -5955,6 +5991,7 @@ ${gridStyles}
             <circle class="hit" cx="202" cy="142" r="28" fill="transparent"/>
           </g>
           ${layout.map(item => gauge(item, gridInverter)).join("")}
+          ${gridInverter ? genBatteryMarkup() : ""}
           ${generatorMarkup()}
           ${microMarkup()}
           <text class="card-name" x="202" y="42" text-anchor="middle" data-card-name></text>
@@ -6238,7 +6275,7 @@ ${gridStyles}
           this.settingsTitle.focus({ preventScroll: true });
         } else this.backFromSettings();
       });
-      this.wires = Object.fromEntries([...wireLayout.map(({ name }) => name), ...poleWireNames].map(name => [name, select(`[data-wire="${name}"]`)]));
+      this.wires = Object.fromEntries([...wires.map(({ name }) => name), ...poleWireNames].map(name => [name, select(`[data-wire="${name}"]`)]));
       this.gauges = Object.fromEntries(layout.map(({ key }) => {
         const element = select(`[data-gauge="${key}"]`);
         onActivate(element, () => this.openDetails(key));
@@ -8192,6 +8229,10 @@ ${gridStyles}
   class DeyeLcdGridInverter extends DeyeLcd {
     constructor() {
       super(gridInverterLayout);
+      const battery = this.shadowRoot.querySelector("[data-gen-battery]");
+      this.genBatterySoc = battery.querySelector("[data-gen-battery-soc]");
+      this.genBatteryPower = battery.querySelector("[data-gen-battery-power]");
+      onActivate(battery, () => this.showEntity(this.config?.battery_power || this.config?.battery_soc));
     }
 
     static getStubConfig() {
@@ -8203,13 +8244,16 @@ ${gridStyles}
     static getConfigForm(config = {}) {
       const fields = [
         ...gridInverterLayout,
+        { key: "battery_power", label: "Потужність акумулятора", english: "Battery power" },
+        { key: "battery_soc", label: "Заряд акумулятора (%)", english: "Battery charge (%)" },
+        { key: "invert_battery", label: "Змінити знак потужності акумулятора", english: "Invert battery power", selector: { boolean: {} } },
         { key: "inverter_status", label: "Стан інвертора", english: "Inverter status" },
       ];
       const labels = Object.fromEntries(fields.map(({ key, label, english }) => [key, pair(english, label)]));
       return {
-        schema: fields.map(({ key }) => ({
+        schema: fields.map(({ key, selector }) => ({
           name: key,
-          selector: { entity: { domain: key === "inverter_status" ? ["sensor", "binary_sensor"] : "sensor" } },
+          selector: selector ?? { entity: { domain: key === "inverter_status" ? ["sensor", "binary_sensor"] : "sensor" } },
         })),
         computeLabel: ({ name }) => local(labels[name], config),
       };
@@ -8241,6 +8285,11 @@ ${gridStyles}
       this.setFlow("grid", gridOff ? null : grid);
       this.setFlow("battery", signed(powers.hybrid_inverter_power, true));
       this.setFlow("load", signed(powers.grid_inverter_power, true));
+      const batteryPower = signed(watts(states[this.config.battery_power]), this.config.invert_battery === true);
+      const batterySoc = charge(states[this.config.battery_soc]);
+      this.setFlow("gen-battery", signed(batteryPower, true));
+      this.genBatterySoc.textContent = percent(batterySoc);
+      this.genBatteryPower.textContent = batteryPower === null ? "—" : `${formatPower(batteryPower)} ${this.t("kW", "кВт")}`;
       this.screen.dataset.gridFlow = gridOff || grid === null || Math.abs(grid) < flowThreshold ? "idle" : grid < 0 ? "export" : "import";
       this.updateStatus(states, Object.values(powers));
       this.cardName.textContent = typeof this.config.name === "string" ? this.config.name : "GEN";
