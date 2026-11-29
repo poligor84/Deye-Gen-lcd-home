@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.4.4";
+  const version = "GEN 3.4.5";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -673,10 +673,11 @@
     return factor !== undefined && volts !== null && volts * factor < gridOffVoltage;
   }
 
-  function formatPower(w) {
+  function formatPower(w, keepSmallReading = false) {
     if (w === null) return "—";
-    const kw = Math.sign(w) * Math.round(Math.abs(w) / 10) / 100;
-    return kw.toFixed(2);
+    const hundredths = Math.round(Math.abs(w) / 10);
+    if (keepSmallReading && w !== 0 && hundredths === 0) return String(w / 1000);
+    return (Math.sign(w) * hundredths / 100).toFixed(2);
   }
 
   function gaugePoint(radius, angle) {
@@ -7775,11 +7776,11 @@ ${gridStyles}
 
     getGaugeScale() { return this.scale; }
 
-    setGauge(key, wattsValue) {
+    setGauge(key, wattsValue, keepSmallReading = false) {
       const { value, fill, gloss } = this.gauges[key];
       const magnitude = Math.abs(wattsValue ?? 0);
       const fraction = magnitude < flowThreshold ? 0 : Math.min(magnitude / (this.getGaugeScale(key) * 1000), 1);
-      value.textContent = formatPower(wattsValue);
+      value.textContent = formatPower(wattsValue, keepSmallReading);
       value.toggleAttribute("data-unavailable", wattsValue === null);
       const path = fraction === 0 ? "" : arc(0, fraction);
       fill.setAttribute("d", path);
@@ -8319,7 +8320,9 @@ ${gridStyles}
         powers[key] = powerTotal(powerSources(this.config, gaugeByKey[key]), states);
       }
       const grid = powers.grid_power;
-      for (const { key } of gridInverterLayout) this.setGauge(key, powers[key]);
+      for (const { key } of gridInverterLayout) {
+        this.setGauge(key, powers[key], key === "hybrid_inverter_power");
+      }
       const gridOff = isGridDisconnected(states[this.config.grid_connected], states[this.config.grid_voltage]);
       this.gridOff3d = gridOff;
       this.update3d();
