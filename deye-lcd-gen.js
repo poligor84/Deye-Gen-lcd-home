@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.3.0";
+  const version = "GEN 3.3.1";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -1068,10 +1068,10 @@
       <title ${textAttributes(label)}>Акумулятор</title>
       <rect class="hit" x="-35" y="-23" width="110" height="45" rx="5" fill="transparent"/>
       <image x="-23" y="-23" width="46" height="46" href="${picture3d("battery", false)}" data-gen-picture="battery" aria-hidden="true"/>
-      <rect x="25" y="-7" width="47" height="16" rx="5" fill="#172a2d" fill-opacity=".93" aria-hidden="true"/>
-      <text class="gen-battery-soc" x="48.5" y="4" data-gen-battery-soc>—</text>
-      <text class="gen-battery-label" y="32" ${textAttributes(label)}>Акумулятор</text>
-      <text class="gen-battery-power" y="43" data-gen-battery-power>—</text>
+      <rect x="21" y="-7" width="47" height="16" rx="5" fill="#172a2d" fill-opacity=".93" aria-hidden="true"/>
+      <text class="gen-battery-soc" x="44.5" y="4" data-gen-battery-soc>—</text>
+      <text class="gen-battery-label" y="43" ${textAttributes(label)}>Акумулятор</text>
+      <text class="gen-battery-power" y="32" data-gen-battery-power>—</text>
     </g>`;
   }
 
@@ -1080,7 +1080,7 @@
     return `<g class="gen-home" transform="translate(202 71)" data-gen-home>
       <image x="-24" y="-24" width="48" height="48" href="${picture3d("house", false)}" data-gen-picture="house" aria-hidden="true"/>
       <text class="gen-home-label" x="26" y="0" ${textAttributes(label)}>Будинок</text>
-      <text class="gen-home-power" x="26" y="14" data-gen-home-power>—</text>
+      <text class="gen-home-power" x="-27" y="14" text-anchor="end" data-gen-home-power>—</text>
     </g>`;
   }
 
@@ -2179,7 +2179,7 @@
     .screen[data-grid-inverter] [data-gear] { display:none; }
     .gen-battery text { text-anchor:middle; pointer-events:none; }
     .gen-battery-soc { fill:#b5f9bb; font-size:10px; font-weight:750; }
-    .screen[data-hide-gen-labels] :is(.inverter-label,.gen-battery-label) { display:none; }
+    .screen[data-hide-gen-labels] :is(.inverter-label,.gen-battery-label,.gen-home-label) { display:none; }
     .gen-battery-label,.gen-battery-power,.gen-home-label,.gen-home-power { fill:#242a20; font-size:9px; font-weight:700; }
     .gen-battery-power,.gen-home-power { font-size:10px; }
     :host([data-appearance="dark"]) :is(.gen-battery-label,.gen-battery-power,.gen-home-label,.gen-home-power) { fill:var(--dark-display-ink); }
@@ -8273,7 +8273,7 @@ ${gridStyles}
         { key: "battery_soc", label: "Заряд (%) або напруга (В) акумулятора", english: "Battery charge (%) or voltage (V)" },
         { key: "invert_battery", label: "Змінити знак потужності акумулятора", english: "Invert battery power", selector: { boolean: {} } },
         { key: "inverter_status", label: "Стан інвертора", english: "Inverter status" },
-        { key: "hide_device_labels", label: "Приховати підписи інверторів і акумулятора", english: "Hide inverter and battery labels", selector: { boolean: {} } },
+        { key: "hide_device_labels", label: "Приховати всі підписи пристроїв", english: "Hide all device labels", selector: { boolean: {} } },
       ];
       const labels = Object.fromEntries(fields.map(({ key, label, english }) => [key, pair(english, label)]));
       return {
