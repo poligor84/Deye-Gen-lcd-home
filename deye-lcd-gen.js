@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.4.0";
+  const version = "GEN 3.4.1";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -8274,7 +8274,12 @@ ${gridStyles}
 
     static getConfigForm(config = {}) {
       const fields = [
-        ...gridInverterLayout.flatMap(field => [field, {
+        ...gridInverterLayout.flatMap(field => [field, ...(field.key === "hybrid_inverter_power" ? [{
+          key: "invert_hybrid_inverter",
+          label: "Змінити напрямок потужності гібридного інвертора",
+          english: "Invert hybrid inverter power direction",
+          selector: { boolean: {} },
+        }] : []), {
           key: genScaleKey(field.key),
           label: `${field.label} — максимум шкали (кВт)`,
           english: `${field.english} — scale maximum (kW)`,
@@ -8313,6 +8318,7 @@ ${gridStyles}
       for (const key of ["pv_power", "grid_power"]) {
         powers[key] = powerTotal(powerSources(this.config, gaugeByKey[key]), states);
       }
+      powers.hybrid_inverter_power = signed(powers.hybrid_inverter_power, this.config.invert_hybrid_inverter === true);
       const grid = powers.grid_power;
       for (const { key } of gridInverterLayout) this.setGauge(key, powers[key]);
       const gridOff = isGridDisconnected(states[this.config.grid_connected], states[this.config.grid_voltage]);
