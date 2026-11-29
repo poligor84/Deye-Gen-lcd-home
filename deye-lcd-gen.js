@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.4.1";
+  const version = "GEN 3.4.2";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -8345,7 +8345,10 @@ ${gridStyles}
       this.screen.toggleAttribute("data-hide-gen-labels", this.config.hide_device_labels === true);
       const sources = homePowerSources(this.config).filter(source => source?.entity);
       const homeInputs = sources.length
-        ? sources.map(({ entity, sign }) => signed(watts(states[entity]), sign === "-"))
+        ? sources.map(({ entity, sign }) => {
+          const power = entity === this.config.hybrid_inverter_power ? powers.hybrid_inverter_power : watts(states[entity]);
+          return signed(power, sign === "-");
+        })
         : [gridOff ? 0 : grid, powers.hybrid_inverter_power, powers.grid_inverter_power];
       const homePower = homeInputs.includes(null) ? null : homeInputs.reduce((sum, power) => sum + power, 0);
       this.setFlow("gen-home", homePower, 0);
@@ -8414,8 +8417,8 @@ ${gridStyles}
       Object.assign(this.form, DeyeLcdGridInverter.getConfigForm(config), { data: config });
       this.shadowRoot.querySelector("[data-heading]").textContent = t("Home consumption", "Споживання будинку");
       this.shadowRoot.querySelector("[data-hint]").textContent = t(
-        "Each operation uses the signed sensor reading. An empty list uses the automatic calculation.",
-        "Кожна дія застосовується до показу зі знаком. Порожній список використовує автоматичний розрахунок.",
+        "Each operation uses the signed reading, including the hybrid inverter direction setting. An empty list uses the automatic calculation.",
+        "Кожна дія застосовується до показу зі знаком, з урахуванням напрямку гібридного інвертора. Порожній список використовує автоматичний розрахунок.",
       );
       this.add.textContent = t("Add sensor", "Додати сенсор");
 
