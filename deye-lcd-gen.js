@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.4.2";
+  const version = "GEN 3.4.3";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -7775,11 +7775,11 @@ ${gridStyles}
 
     getGaugeScale() { return this.scale; }
 
-    setGauge(key, wattsValue) {
+    setGauge(key, wattsValue, showPositiveSign = false) {
       const { value, fill, gloss } = this.gauges[key];
       const magnitude = Math.abs(wattsValue ?? 0);
       const fraction = magnitude < flowThreshold ? 0 : Math.min(magnitude / (this.getGaugeScale(key) * 1000), 1);
-      value.textContent = formatPower(wattsValue);
+      value.textContent = (showPositiveSign && wattsValue > 0 ? "+" : "") + formatPower(wattsValue);
       value.toggleAttribute("data-unavailable", wattsValue === null);
       const path = fraction === 0 ? "" : arc(0, fraction);
       fill.setAttribute("d", path);
@@ -8318,9 +8318,12 @@ ${gridStyles}
       for (const key of ["pv_power", "grid_power"]) {
         powers[key] = powerTotal(powerSources(this.config, gaugeByKey[key]), states);
       }
-      powers.hybrid_inverter_power = signed(powers.hybrid_inverter_power, this.config.invert_hybrid_inverter === true);
+      const hybridDisplayPower = signed(powers.hybrid_inverter_power, this.config.invert_hybrid_inverter === true);
       const grid = powers.grid_power;
-      for (const { key } of gridInverterLayout) this.setGauge(key, powers[key]);
+      for (const { key } of gridInverterLayout) {
+        if (key === "hybrid_inverter_power") this.setGauge(key, hybridDisplayPower, true);
+        else this.setGauge(key, powers[key]);
+      }
       const gridOff = isGridDisconnected(states[this.config.grid_connected], states[this.config.grid_voltage]);
       this.gridOff3d = gridOff;
       this.update3d();
@@ -8332,7 +8335,7 @@ ${gridStyles}
       this.wires.grid.toggleAttribute("data-disconnected", gridOff);
       this.setFlow("solar", powers.pv_power > 0 ? powers.pv_power : null);
       this.setFlow("grid", gridOff ? null : grid);
-      this.setFlow("battery", signed(powers.hybrid_inverter_power, true));
+      this.setFlow("battery", signed(hybridDisplayPower, true));
       this.setFlow("load", signed(powers.grid_inverter_power, true));
       const batteryPower = signed(watts(states[this.config.battery_power]), this.config.invert_battery === true);
       const batteryCharge = states[this.config.battery_soc];
@@ -8345,10 +8348,7 @@ ${gridStyles}
       this.screen.toggleAttribute("data-hide-gen-labels", this.config.hide_device_labels === true);
       const sources = homePowerSources(this.config).filter(source => source?.entity);
       const homeInputs = sources.length
-        ? sources.map(({ entity, sign }) => {
-          const power = entity === this.config.hybrid_inverter_power ? powers.hybrid_inverter_power : watts(states[entity]);
-          return signed(power, sign === "-");
-        })
+        ? sources.map(({ entity, sign }) => signed(watts(states[entity]), sign === "-"))
         : [gridOff ? 0 : grid, powers.hybrid_inverter_power, powers.grid_inverter_power];
       const homePower = homeInputs.includes(null) ? null : homeInputs.reduce((sum, power) => sum + power, 0);
       this.setFlow("gen-home", homePower, 0);
@@ -8417,8 +8417,8 @@ ${gridStyles}
       Object.assign(this.form, DeyeLcdGridInverter.getConfigForm(config), { data: config });
       this.shadowRoot.querySelector("[data-heading]").textContent = t("Home consumption", "Споживання будинку");
       this.shadowRoot.querySelector("[data-hint]").textContent = t(
-        "Each operation uses the signed reading, including the hybrid inverter direction setting. An empty list uses the automatic calculation.",
-        "Кожна дія застосовується до показу зі знаком, з урахуванням напрямку гібридного інвертора. Порожній список використовує автоматичний розрахунок.",
+        "Each operation uses the original signed sensor reading. An empty list uses the automatic calculation.",
+        "Кожна дія застосовується до початкового показу сенсора зі знаком. Порожній список використовує автоматичний розрахунок.",
       );
       this.add.textContent = t("Add sensor", "Додати сенсор");
 
