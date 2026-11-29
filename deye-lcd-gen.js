@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.4.6";
+  const version = "GEN 3.4.7";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -546,7 +546,7 @@
     { name: "solar", from: [114, 99], bendX: 133, to: [106, 178] },
     ...wireLayout.slice(1),
     { name: "gen-battery", from: [115, 210], bendX: 148, to: [181, 222] },
-    { name: "gen-home", from: [202, 114], to: [202, 109] },
+    { name: "gen-home", from: [181, 129], via: [165, 114], to: [184, 98] },
   ];
 
   const batterySocField = { key: "soc", label: "Заряд АКБ", unit: "%" };
@@ -1036,13 +1036,16 @@
       <path class="technika-only technika-arrow ${direction}" d="M${x} ${y}L${tail} ${y - 3.8}L${notch} ${y}L${tail} ${y + 3.8}Z"/>`;
   }
 
-  function wire({ name, from, bendX, to }) {
-    const vertical = bendX === undefined;
-    const path = vertical ? `M${from.join(" ")}V${to[1]}` : `M${from.join(" ")}H${bendX}V${to[1]}H${to[0]}`;
-    const angle = to[1] > from[1] ? 90 : -90;
-    const arrows = vertical
-      ? `<g transform="rotate(${angle} ${to.join(" ")})">${flowArrows(to, to[0] - 1, "forward")}</g>
-        <g transform="rotate(${-angle} ${from.join(" ")})">${flowArrows(from, from[0] - 1, "backward")}</g>`
+  function wire({ name, from, bendX, via, to }) {
+    const path = via
+      ? `M${from.join(" ")}L${via.join(" ")}L${to.join(" ")}`
+      : `M${from.join(" ")}H${bendX}V${to[1]}H${to[0]}`;
+    const arrowAt = (point, previous, direction) => {
+      const angle = Math.atan2(point[1] - previous[1], point[0] - previous[0]) * 180 / Math.PI;
+      return `<g transform="rotate(${angle} ${point.join(" ")})">${flowArrows(point, point[0] - 1, direction)}</g>`;
+    };
+    const arrows = via
+      ? arrowAt(to, via, "forward") + arrowAt(from, via, "backward")
       : flowArrows(to, bendX, "forward") + flowArrows(from, bendX, "backward");
     return `<g class="wire" data-wire="${name}" data-flow="off">
       <path class="wire-track" d="${path}"/>
@@ -8371,7 +8374,7 @@ ${gridStyles}
       this.genBatteryPower.textContent = batteryPower === null ? "—" : `${formatPower(batteryPower)} ${kw}`;
       this.screen.dataset.gridFlow = gridOff || grid === null || Math.abs(grid) < flowThreshold ? "idle" : grid < 0 ? "export" : "import";
       this.updateStatus(states, Object.values(powers));
-      this.cardName.textContent = typeof this.config.name === "string" ? this.config.name : "GEN";
+      this.cardName.textContent = typeof this.config.name === "string" ? this.config.name : "";
       if (this.clockZone !== this.hassData?.config?.time_zone) this.updateClock();
     }
   }
