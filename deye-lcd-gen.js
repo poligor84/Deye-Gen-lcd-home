@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.4.3";
+  const version = "GEN 3.4.4";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -7775,11 +7775,11 @@ ${gridStyles}
 
     getGaugeScale() { return this.scale; }
 
-    setGauge(key, wattsValue, showPositiveSign = false) {
+    setGauge(key, wattsValue) {
       const { value, fill, gloss } = this.gauges[key];
       const magnitude = Math.abs(wattsValue ?? 0);
       const fraction = magnitude < flowThreshold ? 0 : Math.min(magnitude / (this.getGaugeScale(key) * 1000), 1);
-      value.textContent = (showPositiveSign && wattsValue > 0 ? "+" : "") + formatPower(wattsValue);
+      value.textContent = formatPower(wattsValue);
       value.toggleAttribute("data-unavailable", wattsValue === null);
       const path = fraction === 0 ? "" : arc(0, fraction);
       fill.setAttribute("d", path);
@@ -8276,8 +8276,8 @@ ${gridStyles}
       const fields = [
         ...gridInverterLayout.flatMap(field => [field, ...(field.key === "hybrid_inverter_power" ? [{
           key: "invert_hybrid_inverter",
-          label: "Змінити напрямок потужності гібридного інвертора",
-          english: "Invert hybrid inverter power direction",
+          label: "Змінити напрямок стрілки гібридного інвертора",
+          english: "Reverse hybrid inverter arrow",
           selector: { boolean: {} },
         }] : []), {
           key: genScaleKey(field.key),
@@ -8318,12 +8318,8 @@ ${gridStyles}
       for (const key of ["pv_power", "grid_power"]) {
         powers[key] = powerTotal(powerSources(this.config, gaugeByKey[key]), states);
       }
-      const hybridDisplayPower = signed(powers.hybrid_inverter_power, this.config.invert_hybrid_inverter === true);
       const grid = powers.grid_power;
-      for (const { key } of gridInverterLayout) {
-        if (key === "hybrid_inverter_power") this.setGauge(key, hybridDisplayPower, true);
-        else this.setGauge(key, powers[key]);
-      }
+      for (const { key } of gridInverterLayout) this.setGauge(key, powers[key]);
       const gridOff = isGridDisconnected(states[this.config.grid_connected], states[this.config.grid_voltage]);
       this.gridOff3d = gridOff;
       this.update3d();
@@ -8335,7 +8331,7 @@ ${gridStyles}
       this.wires.grid.toggleAttribute("data-disconnected", gridOff);
       this.setFlow("solar", powers.pv_power > 0 ? powers.pv_power : null);
       this.setFlow("grid", gridOff ? null : grid);
-      this.setFlow("battery", signed(hybridDisplayPower, true));
+      this.setFlow("battery", signed(powers.hybrid_inverter_power, this.config.invert_hybrid_inverter !== true));
       this.setFlow("load", signed(powers.grid_inverter_power, true));
       const batteryPower = signed(watts(states[this.config.battery_power]), this.config.invert_battery === true);
       const batteryCharge = states[this.config.battery_soc];
