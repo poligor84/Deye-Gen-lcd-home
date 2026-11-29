@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.4.7";
+  const version = "GEN 3.4.8";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -1087,7 +1087,7 @@
     return `<g class="gen-home" transform="translate(202 71)" data-gen-home>
       <image x="-39.324" y="-39.324" width="78.648" height="78.648" href="${picture3d("house", false)}" data-gen-picture="house" aria-hidden="true"/>
       <text class="gen-home-label" x="42" y="0" ${textAttributes(label)}>Будинок</text>
-      <text class="gen-home-power" x="52" y="40" text-anchor="end" lengthAdjust="spacingAndGlyphs" data-gen-home-power>—</text>
+      <text class="gen-home-power" x="34" y="40" text-anchor="end" lengthAdjust="spacingAndGlyphs" data-gen-home-power>—</text>
     </g>`;
   }
 
