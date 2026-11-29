@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.1.1";
+  const version = "GEN 3.2.0";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -500,6 +500,7 @@
     { key: "hybrid_inverter_power", label: "Гібридний інвертор", english: "Hybrid inverter", icon: "hybrid", x: 70, y: 204 },
     { key: "grid_inverter_power", label: "Мережевий інвертор", english: "Grid-tied inverter", icon: "grid-inverter", x: 333, y: 204 },
   ];
+  const genScaleKey = key => key.replace(/_power$/, "_max_kw");
   const gaugeByKey = Object.fromEntries(gaugeLayout.map(gauge => [gauge.key, gauge]));
   const measurementFields = [
     { key: "current", label: "Струм", unit: "А" },
@@ -6321,9 +6322,12 @@ ${gridStyles}
       const parallelId = typeof config.parallel_id === "string" ? config.parallel_id.trim().slice(0, 6) : "";
       this.parallelLabel.textContent = parallelId;
       this.statusLabel.setAttribute("y", parallelId ? "156" : "148");
-      for (const { maximum, fill } of Object.values(this.gauges)) {
-        // 0.8.38 · ТЕХНіКА and 3D show a whole maximum without «.0» (160, not 160.0); КЛАСіК keeps the original Deye «8.0».
-        maximum.textContent = technika && Number.isInteger(this.scale) ? String(this.scale) : this.scale.toFixed(1);
+      for (const [key, { maximum, fill }] of Object.entries(this.gauges)) {
+        const scale = this.getGaugeScale(key);
+        // The original Classic display uses one decimal. GEN shows the configured scale in the card language.
+        maximum.textContent = this.gridInverter
+          ? (preferEnglish(config) ? englishMeasurementFormat : measurementFormat).format(scale)
+          : technika && Number.isInteger(scale) ? String(scale) : scale.toFixed(1);
         // Both themes draw the fill as a stroke along the same arc as the track, so it starts exactly where the scale starts.
         fill.setAttribute("fill", "none");
         fill.setAttribute("stroke", technika ? "url(#deye-technika-power)" : "url(#deye-lcd-arc)");
@@ -7746,10 +7750,12 @@ ${gridStyles}
       this.reconcileSettings();
     }
 
+    getGaugeScale() { return this.scale; }
+
     setGauge(key, wattsValue) {
       const { value, fill, gloss } = this.gauges[key];
       const magnitude = Math.abs(wattsValue ?? 0);
-      const fraction = magnitude < flowThreshold ? 0 : Math.min(magnitude / (this.scale * 1000), 1);
+      const fraction = magnitude < flowThreshold ? 0 : Math.min(magnitude / (this.getGaugeScale(key) * 1000), 1);
       value.textContent = formatPower(wattsValue);
       value.toggleAttribute("data-unavailable", wattsValue === null);
       const path = fraction === 0 ? "" : arc(0, fraction);
@@ -8241,7 +8247,12 @@ ${gridStyles}
 
     static getConfigForm(config = {}) {
       const fields = [
-        ...gridInverterLayout,
+        ...gridInverterLayout.flatMap(field => [field, {
+          key: genScaleKey(field.key),
+          label: `${field.label} — максимум шкали (кВт)`,
+          english: `${field.english} — scale maximum (kW)`,
+          selector: { number: { min: 0.01, step: 0.01, mode: "box", unit_of_measurement: "kW" } },
+        }]),
         { key: "battery_power", label: "Потужність акумулятора", english: "Battery power" },
         { key: "battery_soc", label: "Заряд (%) або напруга (В) акумулятора", english: "Battery charge (%) or voltage (V)" },
         { key: "invert_battery", label: "Змінити знак потужності акумулятора", english: "Invert battery power", selector: { boolean: {} } },
@@ -8255,6 +8266,12 @@ ${gridStyles}
         })),
         computeLabel: ({ name }) => local(labels[name], config),
       };
+    }
+
+    getGaugeScale(key) {
+      const value = this.config?.[genScaleKey(key)];
+      const scale = typeof value === "number" ? value : numericState(value);
+      return Number.isFinite(scale) && scale >= 0.01 ? scale : super.getGaugeScale();
     }
 
     openDetails(key) {
