@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.4.5";
+  const version = "GEN 3.4.6";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -546,7 +546,7 @@
     { name: "solar", from: [114, 99], bendX: 133, to: [106, 178] },
     ...wireLayout.slice(1),
     { name: "gen-battery", from: [115, 210], bendX: 148, to: [181, 222] },
-    { name: "gen-home", from: [202, 114], to: [202, 95] },
+    { name: "gen-home", from: [202, 114], to: [202, 109] },
   ];
 
   const batterySocField = { key: "soc", label: "Заряд АКБ", unit: "%" };
@@ -1082,9 +1082,9 @@
   function genHomeMarkup() {
     const label = pair("Home", "Будинок");
     return `<g class="gen-home" transform="translate(202 71)" data-gen-home>
-      <image x="-24" y="-24" width="48" height="48" href="${picture3d("house", false)}" data-gen-picture="house" aria-hidden="true"/>
-      <text class="gen-home-label" x="26" y="0" ${textAttributes(label)}>Будинок</text>
-      <text class="gen-home-power" x="-27" y="14" text-anchor="end" data-gen-home-power>—</text>
+      <image x="-39.324" y="-39.324" width="78.648" height="78.648" href="${picture3d("house", false)}" data-gen-picture="house" aria-hidden="true"/>
+      <text class="gen-home-label" x="42" y="0" ${textAttributes(label)}>Будинок</text>
+      <text class="gen-home-power" x="52" y="40" text-anchor="end" lengthAdjust="spacingAndGlyphs" data-gen-home-power>—</text>
     </g>`;
   }
 
@@ -2141,6 +2141,7 @@
     .screen { display:block; width:100%; height:auto; background:${screenWhite}; border-radius:5px; font-family:var(--lcd-font); }
     text { font-variant-numeric:tabular-nums; }
     .top { fill:#142b38; font-size:15px; font-weight:600; }
+    .screen[data-grid-inverter] [data-weekday] { font-size:13px; }
     .track,.fill { stroke-width:9.7; stroke-linecap:butt; }
     .track { fill:none; stroke:#101415; }
     .symbol { color:#101415; }
@@ -5986,7 +5987,7 @@ ${gridStyles}
             <rect x="96" y="4" width="194" height="31" fill="transparent"/>
             <text class="top" x="193" y="25" text-anchor="middle" data-clock="">--/--/---- --:--:--</text>
           </g>
-          <text class="top" x="340" y="25" text-anchor="end" data-weekday=""></text>
+          <text class="top" x="${gridInverter ? 370 : 340}" y="25" text-anchor="end" data-weekday=""></text>
           <g transform="translate(373 24)" fill="#171b1b" role="button" tabindex="0" aria-label="Налаштування інвертора" ${textAttributes(pair("Inverter settings", "Налаштування інвертора"), "label")} data-gear="">
             <title ${textAttributes(pair("Inverter settings", "Налаштування інвертора"))}>Налаштування інвертора</title>
             <rect class="hit" x="-22" y="-22" width="44" height="44" rx="6" fill-opacity="0"/>
@@ -6715,17 +6716,22 @@ ${gridStyles}
 
     updateClock() {
       const zone = this.hassData?.config?.time_zone;
-      if (!this.clockFormatter || zone !== this.clockZone) {
+      const locale = this.gridInverter ? this.t("en-US", "uk-UA") : "en-US";
+      if (!this.clockFormatter || zone !== this.clockZone || locale !== this.clockLocale) {
         this.clockZone = zone;
+        this.clockLocale = locale;
         const options = {
-          weekday: "short", month: "2-digit", day: "2-digit", year: "numeric",
+          weekday: this.gridInverter ? "long" : "short", month: "2-digit", day: "2-digit", year: "numeric",
           hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
         };
-        this.clockFormatter = dateFormatter("en-US", options, zone);
+        this.clockFormatter = dateFormatter(locale, options, zone);
       }
       const parts = Object.fromEntries(this.clockFormatter.formatToParts(new Date()).map(({ type, value }) => [type, value]));
-      this.clock.textContent = `${parts.month}/${parts.day}/${parts.year}  ${parts.hour}:${parts.minute}:${parts.second}`;
-      this.weekday.textContent = this.t(parts.weekday, weekdays[parts.weekday]);
+      const date = this.gridInverter ? `${parts.day}/${parts.month}/${parts.year}` : `${parts.month}/${parts.day}/${parts.year}`;
+      this.clock.textContent = `${date}  ${parts.hour}:${parts.minute}:${parts.second}`;
+      this.weekday.textContent = this.gridInverter
+        ? parts.weekday[0].toLocaleUpperCase(locale) + parts.weekday.slice(1)
+        : this.t(parts.weekday, weekdays[parts.weekday]);
       this.weekday.setAttribute("lang", this.t("en", "uk"));
     }
 
@@ -8352,12 +8358,13 @@ ${gridStyles}
       const homePower = homeInputs.includes(null) ? null : homeInputs.reduce((sum, power) => sum + power, 0);
       this.setFlow("gen-home", homePower, 0);
       const kw = this.t("kW", "кВт");
-      if (homePower && Math.abs(homePower) < 5) {
-        const formatter = preferEnglish(this.config) ? englishMeasurementFormat : measurementFormat;
-        this.genHomePower.textContent = `${formatter.format(homePower)} ${this.t("W", "Вт")}`;
-      } else {
-        this.genHomePower.textContent = homePower === null ? "—" : `${formatPower(homePower)} ${kw}`;
-      }
+      const formatter = preferEnglish(this.config) ? englishMeasurementFormat : measurementFormat;
+      const homeReading = homePower && Math.abs(homePower) < 5
+        ? `${formatter.format(homePower)} ${this.t("W", "Вт")}`
+        : homePower === null ? "—" : `${formatPower(homePower)} ${kw}`;
+      this.genHomePower.textContent = homeReading;
+      this.genHomePower.removeAttribute("textLength");
+      if (this.genHomePower.getComputedTextLength?.() > 48) this.genHomePower.setAttribute("textLength", "48");
       this.setFlow("gen-battery", signed(batteryPower, true));
       this.genBatterySoc.textContent = batteryVoltage === null ? percent(charge(batteryCharge))
         : `${(preferEnglish(this.config) ? englishMeasurementFormat : measurementFormat).format(batteryVoltage)} ${this.t("V", "В")}`;
