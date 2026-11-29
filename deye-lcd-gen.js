@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.3.4";
+  const version = "GEN 3.4.0";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -500,6 +500,8 @@
     { key: "hybrid_inverter_power", label: "Гібридний інвертор", english: "Hybrid inverter", icon: "hybrid", x: 70, y: 204 },
     { key: "grid_inverter_power", label: "Мережевий інвертор", english: "Grid-tied inverter", icon: "grid-inverter", x: 333, y: 204 },
   ];
+  const genEditorTag = "deye-lcd-gen-card-editor";
+  const homePowerSources = config => Array.isArray(config?.home_power_sources) ? config.home_power_sources : [];
   const genScaleKey = key => key.replace(/_power$/, "_max_kw");
   const gaugeByKey = Object.fromEntries(gaugeLayout.map(gauge => [gauge.key, gauge]));
   const measurementFields = [
@@ -1067,10 +1069,10 @@
     return `<g class="gen-battery" transform="translate(202 222)" role="button" tabindex="0"
       aria-haspopup="dialog" aria-label="Акумулятор" ${textAttributes(label, "label")} data-gen-battery>
       <title ${textAttributes(label)}>Акумулятор</title>
-      <rect class="hit" x="-35" y="-23" width="110" height="45" rx="5" fill="transparent"/>
+      <rect class="hit" x="-35" y="-43" width="70" height="65" rx="5" fill="transparent"/>
       <image x="-23" y="-23" width="46" height="46" href="${picture3d("battery", false)}" data-gen-picture="battery" aria-hidden="true"/>
-      <rect x="21" y="-7" width="47" height="16" rx="5" fill="#172a2d" fill-opacity=".93" aria-hidden="true"/>
-      <text class="gen-battery-soc" x="44.5" y="4" data-gen-battery-soc>—</text>
+      <rect x="-23.5" y="-43" width="47" height="16" rx="5" fill="#172a2d" fill-opacity=".93" aria-hidden="true"/>
+      <text class="gen-battery-soc" x="0" y="-32" data-gen-battery-soc>—</text>
       <text class="gen-battery-label" y="43" ${textAttributes(label)}>Акумулятор</text>
       <text class="gen-battery-power" y="32" data-gen-battery-power>—</text>
     </g>`;
@@ -6369,6 +6371,11 @@ ${gridStyles}
         if (typeof value === "string" && /^[a-z_]+\.[a-z0-9_]+$/.test(value)) ids.add(value);
       }
       for (const cell of panelCells(this.config)) ids.add(cell.entity);
+      if (this.gridInverter) {
+        for (const source of homePowerSources(this.config)) {
+          if (typeof source?.entity === "string" && source.entity) ids.add(source.entity);
+        }
+      }
       this.watchedConfig = this.config;
       this.watchedIds = [...ids];
       return this.watchedIds;
@@ -7784,8 +7791,8 @@ ${gridStyles}
       gauge.element.toggleAttribute("data-active", fraction > 0);
     }
 
-    setFlow(name, power) {
-      const direction = power === null || Math.abs(power) < flowThreshold ? "off" : power > 0 ? "forward" : "backward";
+    setFlow(name, power, threshold = flowThreshold) {
+      const direction = !power || Math.abs(power) < threshold ? "off" : power > 0 ? "forward" : "backward";
       this.wires[name].dataset.flow = direction;
       (this.flowPower ??= {})[name] = power === null ? 0 : Math.abs(power);
       this.syncFlowEngine();
@@ -8260,7 +8267,10 @@ ${gridStyles}
       return { inverter_model: String(defaultModel), lcd_theme: "3d" };
     }
 
-    static getConfigElement() { return undefined; }
+    static async getConfigElement() {
+      if (!customElements.get("ha-form")) await customElements.get("hui-entities-card")?.getConfigElement?.();
+      return document.createElement(genEditorTag);
+    }
 
     static getConfigForm(config = {}) {
       const fields = [
@@ -8327,11 +8337,19 @@ ${gridStyles}
         if (image.getAttribute("href") !== picture) image.setAttribute("href", picture);
       }
       this.screen.toggleAttribute("data-hide-gen-labels", this.config.hide_device_labels === true);
-      const homeInputs = [gridOff ? 0 : grid, powers.hybrid_inverter_power, powers.grid_inverter_power];
-      const homePower = homeInputs.includes(null) ? null : Math.max(0, homeInputs.reduce((sum, power) => sum + power, 0));
-      this.setFlow("gen-home", homePower);
+      const sources = homePowerSources(this.config).filter(source => source?.entity);
+      const homeInputs = sources.length
+        ? sources.map(({ entity, sign }) => signed(watts(states[entity]), sign === "-"))
+        : [gridOff ? 0 : grid, powers.hybrid_inverter_power, powers.grid_inverter_power];
+      const homePower = homeInputs.includes(null) ? null : homeInputs.reduce((sum, power) => sum + power, 0);
+      this.setFlow("gen-home", homePower, 0);
       const kw = this.t("kW", "кВт");
-      this.genHomePower.textContent = homePower === null ? "—" : `${formatPower(homePower)} ${kw}`;
+      if (homePower && Math.abs(homePower) < 5) {
+        const formatter = preferEnglish(this.config) ? englishMeasurementFormat : measurementFormat;
+        this.genHomePower.textContent = `${formatter.format(homePower)} ${this.t("W", "Вт")}`;
+      } else {
+        this.genHomePower.textContent = homePower === null ? "—" : `${formatPower(homePower)} ${kw}`;
+      }
       this.setFlow("gen-battery", signed(batteryPower, true));
       this.genBatterySoc.textContent = batteryVoltage === null ? percent(charge(batteryCharge))
         : `${(preferEnglish(this.config) ? englishMeasurementFormat : measurementFormat).format(batteryVoltage)} ${this.t("V", "В")}`;
@@ -8343,11 +8361,105 @@ ${gridStyles}
     }
   }
 
+  class GenCardEditor extends HTMLElement {
+    constructor() {
+      super();
+      this.attachShadow({ mode: "open" });
+      this.shadowRoot.innerHTML = `<style>
+        :host{display:grid;gap:16px}
+        h3,p{margin:0 0 8px}
+        p{color:var(--secondary-text-color);font-size:13px}
+        .row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;margin-bottom:8px}
+        select,button{font:inherit;color:var(--primary-text-color);background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:6px;padding:8px}
+      </style>
+      <ha-form></ha-form>
+      <section>
+        <h3 data-heading></h3>
+        <p data-hint></p>
+        <div data-sources></div>
+        <button type="button" data-add></button>
+      </section>`;
+      this.form = this.shadowRoot.querySelector("ha-form");
+      this.rows = this.shadowRoot.querySelector("[data-sources]");
+      this.add = this.shadowRoot.querySelector("[data-add]");
+      this.add.addEventListener("click", () => this.saveSources([...homePowerSources(this.config), { sign: "+" }]));
+      this.form.addEventListener("value-changed", event => {
+        event.stopPropagation();
+        const values = event.detail?.value;
+        if (event.target !== this.form || !values || !this.config) return;
+        const next = { ...this.config };
+        for (const { name } of this.form.schema) {
+          if (values[name] === undefined || values[name] === null || values[name] === "") delete next[name];
+          else next[name] = values[name];
+        }
+        this.save(next);
+      });
+    }
+
+    set hass(hass) {
+      this.hassData = hass;
+      this.form.hass = hass;
+      for (const form of this.rows.querySelectorAll("ha-form")) form.hass = hass;
+    }
+
+    setConfig(config) {
+      this.config = config;
+      const t = (en, uk) => local(pair(en, uk), config);
+      Object.assign(this.form, DeyeLcdGridInverter.getConfigForm(config), { data: config });
+      this.shadowRoot.querySelector("[data-heading]").textContent = t("Home consumption", "Споживання будинку");
+      this.shadowRoot.querySelector("[data-hint]").textContent = t(
+        "Each operation uses the signed sensor reading. An empty list uses the automatic calculation.",
+        "Кожна дія застосовується до показу зі знаком. Порожній список використовує автоматичний розрахунок.",
+      );
+      this.add.textContent = t("Add sensor", "Додати сенсор");
+
+      const sources = homePowerSources(config);
+      while (this.rows.children.length > sources.length) this.rows.lastElementChild.remove();
+      sources.forEach((source, index) => {
+        const row = this.rows.children[index] ?? this.addSourceRow(index);
+        const [form, sign, remove] = row.children;
+        form.data = { entity: source?.entity };
+        form.computeLabel = () => t("Power sensor", "Сенсор потужності");
+        sign.value = source?.sign === "-" ? "-" : "+";
+        sign.setAttribute("aria-label", t("Operation", "Дія"));
+        remove.setAttribute("aria-label", t("Remove sensor", "Видалити сенсор"));
+      });
+    }
+
+    addSourceRow(index) {
+      const row = document.createElement("div");
+      row.className = "row";
+      row.innerHTML = '<ha-form></ha-form><select><option value="+">+</option><option value="-">−</option></select><button type="button">×</button>';
+      const [form, sign, remove] = row.children;
+      form.hass = this.hassData;
+      form.schema = [{ name: "entity", selector: { entity: { domain: "sensor" } } }];
+      const update = patch => this.saveSources(homePowerSources(this.config).map((source, i) => i === index ? { ...source, ...patch } : source));
+      form.addEventListener("value-changed", event => {
+        event.stopPropagation();
+        if (event.target === form && event.detail?.value) update({ entity: event.detail.value.entity || "" });
+      });
+      sign.addEventListener("change", () => update({ sign: sign.value }));
+      remove.addEventListener("click", () => this.saveSources(homePowerSources(this.config).filter((_, i) => i !== index)));
+      this.rows.append(row);
+      return row;
+    }
+
+    saveSources(sources) {
+      this.save({ ...this.config, home_power_sources: sources });
+    }
+
+    save(config) {
+      this.setConfig(config);
+      this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
+    }
+  }
+
   const supportUrl = "https://send.monobank.ua/jar/9TWGTUBwUd";
   const supportQrSize = 37;
   const supportQrPath = "M4 4h7v1h-7zM12 4h1v1h-1zM17 4h1v1h-1zM19 4h2v1h-2zM26 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h1v1h-1zM15 5h2v1h-2zM23 5h2v1h-2zM26 5h1v1h-1zM32 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h2v1h-2zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h5v1h-5zM26 6h1v1h-1zM28 6h3v1h-3zM32 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h3v1h-3zM16 7h1v1h-1zM18 7h3v1h-3zM22 7h2v1h-2zM26 7h1v1h-1zM28 7h3v1h-3zM32 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM13 8h2v1h-2zM16 8h2v1h-2zM20 8h1v1h-1zM22 8h1v1h-1zM24 8h1v1h-1zM26 8h1v1h-1zM28 8h3v1h-3zM32 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h3v1h-3zM17 9h1v1h-1zM20 9h1v1h-1zM22 9h2v1h-2zM26 9h1v1h-1zM32 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h7v1h-7zM14 11h2v1h-2zM18 11h2v1h-2zM21 11h3v1h-3zM4 12h2v1h-2zM8 12h3v1h-3zM14 12h1v1h-1zM16 12h1v1h-1zM20 12h3v1h-3zM24 12h1v1h-1zM27 12h1v1h-1zM29 12h4v1h-4zM4 13h1v1h-1zM7 13h1v1h-1zM9 13h1v1h-1zM11 13h1v1h-1zM17 13h2v1h-2zM20 13h3v1h-3zM26 13h1v1h-1zM28 13h5v1h-5zM6 14h1v1h-1zM10 14h2v1h-2zM13 14h2v1h-2zM18 14h3v1h-3zM22 14h1v1h-1zM27 14h1v1h-1zM32 14h1v1h-1zM5 15h2v1h-2zM8 15h1v1h-1zM12 15h2v1h-2zM16 15h1v1h-1zM19 15h1v1h-1zM21 15h5v1h-5zM29 15h1v1h-1zM31 15h2v1h-2zM5 16h3v1h-3zM10 16h3v1h-3zM15 16h1v1h-1zM17 16h2v1h-2zM20 16h2v1h-2zM24 16h2v1h-2zM31 16h1v1h-1zM4 17h1v1h-1zM6 17h1v1h-1zM11 17h4v1h-4zM16 17h1v1h-1zM18 17h1v1h-1zM20 17h3v1h-3zM26 17h7v1h-7zM6 18h6v1h-6zM15 18h5v1h-5zM24 18h1v1h-1zM27 18h4v1h-4zM32 18h1v1h-1zM4 19h1v1h-1zM7 19h3v1h-3zM11 19h1v1h-1zM13 19h1v1h-1zM15 19h1v1h-1zM17 19h1v1h-1zM21 19h1v1h-1zM26 19h1v1h-1zM28 19h1v1h-1zM31 19h2v1h-2zM4 20h2v1h-2zM7 20h1v1h-1zM9 20h3v1h-3zM14 20h1v1h-1zM16 20h2v1h-2zM21 20h1v1h-1zM23 20h3v1h-3zM31 20h1v1h-1zM4 21h1v1h-1zM6 21h2v1h-2zM9 21h1v1h-1zM13 21h2v1h-2zM17 21h2v1h-2zM20 21h1v1h-1zM22 21h1v1h-1zM26 21h4v1h-4zM31 21h2v1h-2zM6 22h2v1h-2zM10 22h3v1h-3zM14 22h1v1h-1zM19 22h1v1h-1zM21 22h1v1h-1zM30 22h1v1h-1zM32 22h1v1h-1zM6 23h4v1h-4zM13 23h2v1h-2zM16 23h1v1h-1zM18 23h1v1h-1zM21 23h3v1h-3zM31 23h2v1h-2zM4 24h2v1h-2zM8 24h6v1h-6zM15 24h1v1h-1zM17 24h2v1h-2zM20 24h2v1h-2zM23 24h7v1h-7zM32 24h1v1h-1zM12 25h1v1h-1zM16 25h1v1h-1zM20 25h1v1h-1zM23 25h2v1h-2zM28 25h1v1h-1zM32 25h1v1h-1zM4 26h7v1h-7zM13 26h1v1h-1zM15 26h6v1h-6zM23 26h2v1h-2zM26 26h1v1h-1zM28 26h3v1h-3zM32 26h1v1h-1zM4 27h1v1h-1zM10 27h1v1h-1zM12 27h1v1h-1zM15 27h1v1h-1zM17 27h1v1h-1zM19 27h1v1h-1zM21 27h1v1h-1zM23 27h2v1h-2zM28 27h1v1h-1zM4 28h1v1h-1zM6 28h3v1h-3zM10 28h1v1h-1zM12 28h2v1h-2zM16 28h2v1h-2zM20 28h10v1h-10zM31 28h1v1h-1zM4 29h1v1h-1zM6 29h3v1h-3zM10 29h1v1h-1zM14 29h1v1h-1zM17 29h2v1h-2zM20 29h3v1h-3zM25 29h1v1h-1zM32 29h1v1h-1zM4 30h1v1h-1zM6 30h3v1h-3zM10 30h1v1h-1zM14 30h1v1h-1zM19 30h1v1h-1zM22 30h4v1h-4zM29 30h4v1h-4zM4 31h1v1h-1zM10 31h1v1h-1zM12 31h1v1h-1zM16 31h1v1h-1zM18 31h5v1h-5zM24 31h1v1h-1zM28 31h2v1h-2zM31 31h2v1h-2zM4 32h7v1h-7zM12 32h4v1h-4zM17 32h6v1h-6zM24 32h1v1h-1zM26 32h1v1h-1zM28 32h1v1h-1zM31 32h1v1h-1z";
 
   customElements.define(editorTag, DeyeLcdEditor);
+  customElements.define(genEditorTag, GenCardEditor);
   customElements.define(cardTag, DeyeLcdGridInverter);
   for (const alias of ["deye-lcd-tehnika", gridInverterTag, legacyCardTag]) {
     if (!customElements.get(alias)) customElements.define(alias, class extends DeyeLcdGridInverter {});
