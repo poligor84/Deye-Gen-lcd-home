@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.0";
+  const version = "GEN 3.7.1";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -549,8 +549,8 @@
     { name: "gen-battery-left", from: [115, 210], bendX: 131, to: [149, 222], hidden: true },
     { name: "gen-makeskyblue", from: [213, 222], via: [202, 222], to: [192, 222], hidden: true },
     { name: "gen-home", from: [181, 129], via: [165, 114], to: [184, 98] },
-    { name: "gen-home-left", from: [181, 129], via: [149, 116], to: [158, 98], hidden: true },
-    { name: "gen-micro", from: [235, 106], via: [239, 117], to: [224, 126], hidden: true },
+    { name: "gen-home-left", from: [181, 129], via: [158, 116], to: [158, 98], hidden: true },
+    { name: "gen-micro", from: [235, 106], via: [235, 117], to: [224, 126], hidden: true },
   ];
 
   const batterySocField = { key: "soc", label: "Заряд АКБ", unit: "%" };
