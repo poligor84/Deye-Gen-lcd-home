@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.5.1";
+  const version = "GEN 3.6.0";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -546,6 +546,8 @@
     { name: "solar", from: [114, 99], bendX: 133, to: [106, 178] },
     ...wireLayout.slice(1),
     { name: "gen-battery", from: [115, 210], bendX: 148, to: [181, 222] },
+    { name: "gen-battery-left", from: [115, 210], bendX: 131, to: [149, 222], hidden: true },
+    { name: "gen-makeskyblue", from: [213, 222], via: [202, 222], to: [192, 222], hidden: true },
     { name: "gen-home", from: [181, 129], via: [165, 114], to: [184, 98] },
   ];
 
@@ -1042,7 +1044,7 @@
       <path class="technika-only technika-arrow ${direction}" d="M${x} ${y}L${tail} ${y - 3.8}L${notch} ${y}L${tail} ${y + 3.8}Z"/>`;
   }
 
-  function wire({ name, from, bendX, via, to }) {
+  function wire({ name, from, bendX, via, to, hidden = false }) {
     const path = via
       ? `M${from.join(" ")}L${via.join(" ")}L${to.join(" ")}`
       : `M${from.join(" ")}H${bendX}V${to[1]}H${to[0]}`;
@@ -1053,7 +1055,7 @@
     const arrows = via
       ? arrowAt(to, via, "forward") + arrowAt(from, via, "backward")
       : flowArrows(to, bendX, "forward") + flowArrows(from, bendX, "backward");
-    return `<g class="wire" data-wire="${name}" data-flow="off">
+    return `<g class="wire" data-wire="${name}" data-flow="off"${hidden ? " hidden" : ""}>
       <path class="wire-track" d="${path}"/>
       ${arrows}
       <circle class="classic-only dot forward" r="2.8"><animateMotion dur="2s" path="${path}" repeatCount="indefinite"/></circle>
@@ -1086,6 +1088,17 @@
       <text class="gen-battery-soc" x="0" y="-32" data-gen-battery-soc>—</text>
       <text class="gen-battery-label" y="43" ${textAttributes(label)}>Акумулятор</text>
       <text class="gen-battery-power" y="32" data-gen-battery-power>—</text>
+    </g>`;
+  }
+
+  function makeSkyBlueMarkup() {
+    return `<g class="gen-makeskyblue" transform="translate(235 222)" role="button" tabindex="0"
+      aria-haspopup="dialog" aria-label="MakeSkyBlue" data-gen-makeskyblue hidden>
+      <title>MakeSkyBlue</title>
+      <rect class="hit" x="-23" y="-24" width="46" height="68" rx="5" fill="transparent"/>
+      <image x="-22" y="-22" width="44" height="44" aria-hidden="true"/>
+      <text class="gen-makeskyblue-label" y="28">MakeSkyBlue</text>
+      <text class="gen-makeskyblue-power" y="40" data-gen-makeskyblue-power>—</text>
     </g>`;
   }
 
@@ -2197,16 +2210,16 @@
     .screen[data-gen-2d] .gen-2d-icon { display:inline; visibility:hidden; }
     .screen[data-gen-2d] .gen-2d-icon[data-ready] { visibility:visible; }
     .screen[data-gen-2d] .gen-2d-icon[data-ready] + .gen-icon-fallback { display:none; }
-    .gen-battery text { text-anchor:middle; pointer-events:none; }
+    :is(.gen-battery,.gen-makeskyblue) text { text-anchor:middle; pointer-events:none; }
     .gen-battery-soc { fill:#b5f9bb; font-size:10px; font-weight:750; }
-    .screen[data-hide-gen-labels] :is(.inverter-label,.gen-battery-label,.gen-home-label) { display:none; }
-    .gen-battery-label,.gen-battery-power,.gen-home-label,.gen-home-power { fill:#242a20; font-size:9px; font-weight:700; }
-    .gen-battery-power,.gen-home-power { font-size:10px; }
-    :host([data-appearance="dark"]) :is(.gen-battery-label,.gen-battery-power,.gen-home-label,.gen-home-power) { fill:var(--dark-display-ink); }
-    :host([data-look="3d"][data-scene="scene"]) .screen :is(.gen-battery-label,.gen-battery-power,.gen-home-label,.gen-home-power) {
+    .screen[data-hide-gen-labels] :is(.inverter-label,.gen-battery-label,.gen-home-label,.gen-makeskyblue-label) { display:none; }
+    .gen-battery-label,.gen-battery-power,.gen-home-label,.gen-home-power,.gen-makeskyblue-label,.gen-makeskyblue-power { fill:#242a20; font-size:9px; font-weight:700; }
+    .gen-battery-power,.gen-home-power,.gen-makeskyblue-power { font-size:10px; }
+    :host([data-appearance="dark"]) :is(.gen-battery-label,.gen-battery-power,.gen-home-label,.gen-home-power,.gen-makeskyblue-label,.gen-makeskyblue-power) { fill:var(--dark-display-ink); }
+    :host([data-look="3d"][data-scene="scene"]) .screen :is(.gen-battery-label,.gen-battery-power,.gen-home-label,.gen-home-power,.gen-makeskyblue-label,.gen-makeskyblue-power) {
       fill:#fff; paint-order:stroke; stroke:#192321; stroke-width:2px; stroke-linejoin:round;
     }
-    @media (prefers-reduced-motion: reduce) { :is([data-wire="gen-battery"],[data-wire="gen-home"]) .dot { display:none; } }
+    @media (prefers-reduced-motion: reduce) { :is([data-wire="gen-battery"],[data-wire="gen-battery-left"],[data-wire="gen-home"],[data-wire="gen-makeskyblue"]) .dot { display:none; } }
     [data-ap-tab="workshop"][hidden] { display:none; }
     [data-clock-tap],[data-open-about] { touch-action:manipulation; }
     .about {
@@ -6024,7 +6037,7 @@ ${gridStyles}
             <circle class="hit" cx="202" cy="142" r="28" fill="transparent"/>
           </g>
           ${layout.map(item => gauge(item, gridInverter)).join("")}
-          ${gridInverter ? genHomeMarkup() + genBatteryMarkup() : ""}
+          ${gridInverter ? genHomeMarkup() + genBatteryMarkup() + makeSkyBlueMarkup() : ""}
           ${generatorMarkup()}
           ${microMarkup()}
           <text class="card-name" x="202" y="42" text-anchor="middle" data-card-name></text>
@@ -8296,7 +8309,12 @@ ${gridStyles}
       this.genPictures = this.screen.querySelectorAll("[data-gen-picture]");
       this.genHomePower = this.screen.querySelector("[data-gen-home-power]");
       this.genBatterySoc = battery.querySelector("[data-gen-battery-soc]");
+      this.genBattery = battery;
       this.genBatteryPower = battery.querySelector("[data-gen-battery-power]");
+      this.makeSkyBlue = this.screen.querySelector("[data-gen-makeskyblue]");
+      this.makeSkyBlueImage = this.makeSkyBlue.querySelector("image");
+      this.makeSkyBluePower = this.makeSkyBlue.querySelector("[data-gen-makeskyblue-power]");
+      onActivate(this.makeSkyBlue, () => this.showEntity(this.config?.makeskyblue_power));
       onActivate(battery, () => this.showEntity(this.config?.battery_power || this.config?.battery_soc));
     }
 
@@ -8332,6 +8350,8 @@ ${gridStyles}
           selector: { number: { min: 0.01, step: 0.01, mode: "box", unit_of_measurement: "kW" } },
         }]),
         { key: "battery_power", label: "Потужність акумулятора", english: "Battery power" },
+        { key: "makeskyblue_power", label: "Потужність заряджання MakeSkyBlue", english: "MakeSkyBlue charging power" },
+        { key: "invert_makeskyblue", label: "Інвертувати потужність MakeSkyBlue", english: "Invert MakeSkyBlue power", selector: { boolean: {} } },
         { key: "battery_soc", label: "Заряд (%) або напруга (В) акумулятора", english: "Battery charge (%) or voltage (V)" },
         { key: "invert_battery", label: "Змінити знак потужності акумулятора", english: "Invert battery power", selector: { boolean: {} } },
         { key: "inverter_status", label: "Стан інвертора", english: "Inverter status" },
@@ -8406,7 +8426,20 @@ ${gridStyles}
       this.genHomePower.textContent = homeReading;
       this.genHomePower.removeAttribute("textLength");
       if (this.genHomePower.getComputedTextLength?.() > 48) this.genHomePower.setAttribute("textLength", "48");
-      this.setFlow("gen-battery", signed(batteryPower, true));
+      const showMakeSkyBlue = Boolean(this.config.makeskyblue_power);
+      this.makeSkyBlue.toggleAttribute("hidden", !showMakeSkyBlue);
+      this.genBattery.setAttribute("transform", `translate(${showMakeSkyBlue ? 170 : 202} 222)`);
+      this.wires["gen-battery"].toggleAttribute("hidden", showMakeSkyBlue);
+      this.wires["gen-battery-left"].toggleAttribute("hidden", !showMakeSkyBlue);
+      this.wires["gen-makeskyblue"].toggleAttribute("hidden", !showMakeSkyBlue);
+      this.setFlow("gen-battery", showMakeSkyBlue ? null : signed(batteryPower, true));
+      this.setFlow("gen-battery-left", showMakeSkyBlue ? signed(batteryPower, true) : null);
+      const controllerPower = showMakeSkyBlue ? signed(watts(states[this.config.makeskyblue_power]), this.config.invert_makeskyblue === true) : null;
+      this.setFlow("gen-makeskyblue", controllerPower);
+      if (showMakeSkyBlue) {
+        if (!this.makeSkyBlueImage.hasAttribute("href")) this.makeSkyBlueImage.setAttribute("href", genIconUrl("makeskyblue"));
+        this.makeSkyBluePower.textContent = controllerPower === null ? "—" : `${formatPower(controllerPower, true)} ${kw}`;
+      }
       this.genBatterySoc.textContent = batteryVoltage === null ? percent(charge(batteryCharge))
         : `${(preferEnglish(this.config) ? englishMeasurementFormat : measurementFormat).format(batteryVoltage)} ${this.t("V", "В")}`;
       this.genBatteryPower.textContent = batteryPower === null ? "—" : `${formatPower(batteryPower)} ${kw}`;
