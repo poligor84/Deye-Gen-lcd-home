@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.6.0";
+  const version = "GEN 3.6.1";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -549,6 +549,8 @@
     { name: "gen-battery-left", from: [115, 210], bendX: 131, to: [149, 222], hidden: true },
     { name: "gen-makeskyblue", from: [213, 222], via: [202, 222], to: [192, 222], hidden: true },
     { name: "gen-home", from: [181, 129], via: [165, 114], to: [184, 98] },
+    { name: "gen-home-left", from: [181, 129], via: [149, 116], to: [158, 98], hidden: true },
+    { name: "gen-micro", from: [235, 106], via: [239, 117], to: [224, 126], hidden: true },
   ];
 
   const batterySocField = { key: "soc", label: "Заряд АКБ", unit: "%" };
@@ -1099,6 +1101,18 @@
       <image x="-22" y="-22" width="44" height="44" aria-hidden="true"/>
       <text class="gen-makeskyblue-label" y="28">MakeSkyBlue</text>
       <text class="gen-makeskyblue-power" y="40" data-gen-makeskyblue-power>—</text>
+    </g>`;
+  }
+
+  function genMicroMarkup() {
+    const label = pair("Microinverter", "Мікроінвертор");
+    return `<g class="gen-micro" transform="translate(235 72)" role="button" tabindex="0"
+      aria-haspopup="dialog" aria-label="Мікроінвертор" ${textAttributes(label, "label")} data-gen-micro hidden>
+      <title ${textAttributes(label)}>Мікроінвертор</title>
+      <rect class="hit" x="-24" y="-33" width="48" height="65" rx="5" fill="transparent"/>
+      <image x="-24" y="-24" width="48" height="48" aria-hidden="true"/>
+      <text class="gen-micro-label" y="-23" ${textAttributes(label)}>Мікроінвертор</text>
+      <text class="gen-micro-power" y="28" lengthAdjust="spacingAndGlyphs" data-gen-micro-power>—</text>
     </g>`;
   }
 
@@ -2210,16 +2224,16 @@
     .screen[data-gen-2d] .gen-2d-icon { display:inline; visibility:hidden; }
     .screen[data-gen-2d] .gen-2d-icon[data-ready] { visibility:visible; }
     .screen[data-gen-2d] .gen-2d-icon[data-ready] + .gen-icon-fallback { display:none; }
-    :is(.gen-battery,.gen-makeskyblue) text { text-anchor:middle; pointer-events:none; }
+    :is(.gen-battery,.gen-makeskyblue,.gen-micro) text { text-anchor:middle; pointer-events:none; }
     .gen-battery-soc { fill:#b5f9bb; font-size:10px; font-weight:750; }
-    .screen[data-hide-gen-labels] :is(.inverter-label,.gen-battery-label,.gen-home-label,.gen-makeskyblue-label) { display:none; }
-    .gen-battery-label,.gen-battery-power,.gen-home-label,.gen-home-power,.gen-makeskyblue-label,.gen-makeskyblue-power { fill:#242a20; font-size:9px; font-weight:700; }
-    .gen-battery-power,.gen-home-power,.gen-makeskyblue-power { font-size:10px; }
-    :host([data-appearance="dark"]) :is(.gen-battery-label,.gen-battery-power,.gen-home-label,.gen-home-power,.gen-makeskyblue-label,.gen-makeskyblue-power) { fill:var(--dark-display-ink); }
-    :host([data-look="3d"][data-scene="scene"]) .screen :is(.gen-battery-label,.gen-battery-power,.gen-home-label,.gen-home-power,.gen-makeskyblue-label,.gen-makeskyblue-power) {
+    .screen[data-hide-gen-labels] :is(.inverter-label,.gen-battery-label,.gen-home-label,.gen-makeskyblue-label,.gen-micro-label) { display:none; }
+    .gen-battery-label,.gen-battery-power,.gen-home-label,.gen-home-power,.gen-makeskyblue-label,.gen-makeskyblue-power,.gen-micro-label,.gen-micro-power { fill:#242a20; font-size:9px; font-weight:700; }
+    .gen-battery-power,.gen-home-power,.gen-makeskyblue-power,.gen-micro-power { font-size:10px; }
+    :host([data-appearance="dark"]) :is(.gen-battery-label,.gen-battery-power,.gen-home-label,.gen-home-power,.gen-makeskyblue-label,.gen-makeskyblue-power,.gen-micro-label,.gen-micro-power) { fill:var(--dark-display-ink); }
+    :host([data-look="3d"][data-scene="scene"]) .screen :is(.gen-battery-label,.gen-battery-power,.gen-home-label,.gen-home-power,.gen-makeskyblue-label,.gen-makeskyblue-power,.gen-micro-label,.gen-micro-power) {
       fill:#fff; paint-order:stroke; stroke:#192321; stroke-width:2px; stroke-linejoin:round;
     }
-    @media (prefers-reduced-motion: reduce) { :is([data-wire="gen-battery"],[data-wire="gen-battery-left"],[data-wire="gen-home"],[data-wire="gen-makeskyblue"]) .dot { display:none; } }
+    @media (prefers-reduced-motion: reduce) { :is([data-wire="gen-battery"],[data-wire="gen-battery-left"],[data-wire="gen-home"],[data-wire="gen-home-left"],[data-wire="gen-micro"],[data-wire="gen-makeskyblue"]) .dot { display:none; } }
     [data-ap-tab="workshop"][hidden] { display:none; }
     [data-clock-tap],[data-open-about] { touch-action:manipulation; }
     .about {
@@ -6037,7 +6051,7 @@ ${gridStyles}
             <circle class="hit" cx="202" cy="142" r="28" fill="transparent"/>
           </g>
           ${layout.map(item => gauge(item, gridInverter)).join("")}
-          ${gridInverter ? genHomeMarkup() + genBatteryMarkup() + makeSkyBlueMarkup() : ""}
+          ${gridInverter ? genHomeMarkup() + genMicroMarkup() + genBatteryMarkup() + makeSkyBlueMarkup() : ""}
           ${generatorMarkup()}
           ${microMarkup()}
           <text class="card-name" x="202" y="42" text-anchor="middle" data-card-name></text>
@@ -8307,7 +8321,13 @@ ${gridStyles}
       super(gridInverterLayout);
       const battery = this.shadowRoot.querySelector("[data-gen-battery]");
       this.genPictures = this.screen.querySelectorAll("[data-gen-picture]");
-      this.genHomePower = this.screen.querySelector("[data-gen-home-power]");
+      this.genHome = this.screen.querySelector("[data-gen-home]");
+      this.genHomeLabel = this.genHome.querySelector(".gen-home-label");
+      this.genHomePower = this.genHome.querySelector("[data-gen-home-power]");
+      this.genMicro = this.screen.querySelector("[data-gen-micro]");
+      this.genMicroImage = this.genMicro.querySelector("image");
+      this.genMicroPower = this.genMicro.querySelector("[data-gen-micro-power]");
+      onActivate(this.genMicro, () => this.showEntity(this.config?.micro_power));
       this.genBatterySoc = battery.querySelector("[data-gen-battery-soc]");
       this.genBattery = battery;
       this.genBatteryPower = battery.querySelector("[data-gen-battery-power]");
@@ -8350,6 +8370,7 @@ ${gridStyles}
           selector: { number: { min: 0.01, step: 0.01, mode: "box", unit_of_measurement: "kW" } },
         }]),
         { key: "battery_power", label: "Потужність акумулятора", english: "Battery power" },
+        { key: "micro_power", label: "Потужність мікроінвертора", english: "Microinverter power" },
         { key: "makeskyblue_power", label: "Потужність заряджання MakeSkyBlue", english: "MakeSkyBlue charging power" },
         { key: "invert_makeskyblue", label: "Інвертувати потужність MakeSkyBlue", english: "Invert MakeSkyBlue power", selector: { boolean: {} } },
         { key: "battery_soc", label: "Заряд (%) або напруга (В) акумулятора", english: "Battery charge (%) or voltage (V)" },
@@ -8417,8 +8438,26 @@ ${gridStyles}
         ? sources.map(({ entity, sign }) => signed(watts(states[entity]), sign === "-"))
         : [gridOff ? 0 : grid, powers.hybrid_inverter_power, powers.grid_inverter_power];
       const homePower = homeInputs.includes(null) ? null : homeInputs.reduce((sum, power) => sum + power, 0);
-      this.setFlow("gen-home", homePower, 0);
+      const showMicro = Boolean(this.config.micro_power);
+      this.genMicro.toggleAttribute("hidden", !showMicro);
+      this.genHome.setAttribute("transform", `translate(${showMicro ? 173 : 202} 71)`);
+      this.genHomeLabel.setAttribute("x", showMicro ? "0" : "42");
+      this.genHomeLabel.setAttribute("y", showMicro ? "-32" : "0");
+      this.genHomeLabel.setAttribute("text-anchor", showMicro ? "middle" : "start");
+      this.wires["gen-home"].toggleAttribute("hidden", showMicro);
+      this.wires["gen-home-left"].toggleAttribute("hidden", !showMicro);
+      this.wires["gen-micro"].toggleAttribute("hidden", !showMicro);
+      this.setFlow("gen-home", showMicro ? null : homePower, 0);
+      this.setFlow("gen-home-left", showMicro ? homePower : null, 0);
       const kw = this.t("kW", "кВт");
+      const microPower = showMicro ? watts(states[this.config.micro_power]) : null;
+      this.setFlow("gen-micro", microPower);
+      if (showMicro) {
+        if (!this.genMicroImage.hasAttribute("href")) this.genMicroImage.setAttribute("href", genIconUrl("microinverter"));
+        this.genMicroPower.textContent = microPower === null ? "—" : `${formatPower(microPower, true)} ${kw}`;
+        this.genMicroPower.removeAttribute("textLength");
+        if (this.genMicroPower.getComputedTextLength?.() > 43) this.genMicroPower.setAttribute("textLength", "43");
+      }
       const formatter = preferEnglish(this.config) ? englishMeasurementFormat : measurementFormat;
       const homeReading = homePower && Math.abs(homePower) < 5
         ? `${formatter.format(homePower)} ${this.t("W", "Вт")}`
