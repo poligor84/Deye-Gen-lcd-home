@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.4.9";
+  const version = "GEN 3.5.0";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -691,6 +691,7 @@
    * Nothing is loaded from the internet. */
   const assetBase = (() => { try { return new URL("./", import.meta.url).href; } catch { return "/hacsfiles/deye-lcd-gen/"; } })();
   const asset3d = (name) => `${assetBase}3d-${name}.webp?v=${encodeURIComponent(currentVersion)}`;
+  const genIconUrl = (name) => `${assetBase}2d-gen-${name}.webp?v=${encodeURIComponent(currentVersion)}`;
   const object3d = { solar:"sun", grid:"grid", battery:"battery", house:"house", hybrid:"gen-hybrid", "grid-inverter":"gen-grid-inverter", generator:"generator" };
   const seasonal3d = new Set(["sun", "grid", "house"]);
   const picture3d = (object, night) => asset3d(seasonal3d.has(object) ? `${object}_${night ? "night" : "day"}_summer` : `${object}_${night ? "night" : "day"}`);
@@ -982,6 +983,10 @@
     return `<g class="classic-only">${icons[icon]}</g><g class="technika-only" aria-hidden="true">${technika}</g>`;
   }
 
+  function gen2dIcon(icon, size, y) {
+    return `<image class="gen-2d-icon" x="${-size / 2}" y="${y}" width="${size}" height="${size}" data-gen-2d-icon="${icon}" aria-hidden="true"/>`;
+  }
+
   function gauge({ key, label, english, icon, x, y }, gridInverter = false) {
     const isBattery = key === "battery_power";
     const track = arc(0, 1);
@@ -1011,7 +1016,8 @@
       <path class="fill" fill="none" stroke="url(#deye-lcd-arc)"/>
       <path class="technika-only fill-gloss" fill="none" stroke="url(#deye-technika-gloss)" stroke-width="8.4" stroke-linecap="round" aria-hidden="true"/>
       ${icon === "house" ? `<g class="alarm-glow" aria-hidden="true">${dialIcon(icon)}</g>` : ""}
-      <g class="symbol ${isBattery ? "single-battery" : ""}" transform="translate(0 ${isBattery ? "11" : "0"})">${dialIcon(icon)}</g>
+      ${gridInverter ? gen2dIcon(icon, 61, -31) : ""}
+      <g class="symbol ${isBattery ? "single-battery" : ""}${gridInverter ? " gen-icon-fallback" : ""}" transform="translate(0 ${isBattery ? "11" : "0"})">${dialIcon(icon)}</g>
       ${isBattery ? `<g class="dual-battery">
         <g class="symbol" transform="translate(0 4) scale(1.45)">${dialIcon("dual")}</g>
         <text class="soc-side" x="-43" y="-33" data-soc-left="">—</text>
@@ -1074,7 +1080,8 @@
       aria-haspopup="dialog" aria-label="Акумулятор" ${textAttributes(label, "label")} data-gen-battery>
       <title ${textAttributes(label)}>Акумулятор</title>
       <rect class="hit" x="-35" y="-43" width="70" height="65" rx="5" fill="transparent"/>
-      <image x="-23" y="-23" width="46" height="46" href="${picture3d("battery", false)}" data-gen-picture="battery" aria-hidden="true"/>
+      ${gen2dIcon("battery", 46, -23)}
+      <image class="gen-icon-fallback" x="-23" y="-23" width="46" height="46" href="${picture3d("battery", false)}" data-gen-picture="battery" aria-hidden="true"/>
       <rect x="-23.5" y="-43" width="47" height="16" rx="5" fill="#172a2d" fill-opacity=".93" aria-hidden="true"/>
       <text class="gen-battery-soc" x="0" y="-32" data-gen-battery-soc>—</text>
       <text class="gen-battery-label" y="43" ${textAttributes(label)}>Акумулятор</text>
@@ -1085,7 +1092,8 @@
   function genHomeMarkup() {
     const label = pair("Home", "Будинок");
     return `<g class="gen-home" transform="translate(202 71)" data-gen-home>
-      <image x="-39.324" y="-39.324" width="78.648" height="78.648" href="${picture3d("house", false)}" data-gen-picture="house" aria-hidden="true"/>
+      ${gen2dIcon("house", 78.648, -39.324)}
+      <image class="gen-icon-fallback" x="-39.324" y="-39.324" width="78.648" height="78.648" href="${picture3d("house", false)}" data-gen-picture="house" aria-hidden="true"/>
       <text class="gen-home-label" x="42" y="0" ${textAttributes(label)}>Будинок</text>
       <text class="gen-home-power" x="34" y="40" text-anchor="end" lengthAdjust="spacingAndGlyphs" data-gen-home-power>—</text>
     </g>`;
@@ -2185,6 +2193,10 @@
     .inverter-label { fill:#242a20; font-size:9px; font-weight:600; pointer-events:none; }
     :host([data-appearance="dark"]) .inverter-label { fill:var(--dark-display-ink); }
     .screen[data-grid-inverter] [data-gear] { display:none; }
+    .gen-2d-icon { display:none; pointer-events:none; }
+    .screen[data-gen-2d] .gen-2d-icon { display:inline; visibility:hidden; }
+    .screen[data-gen-2d] .gen-2d-icon[data-ready] { visibility:visible; }
+    .screen[data-gen-2d] .gen-2d-icon[data-ready] + .gen-icon-fallback { display:none; }
     .gen-battery text { text-anchor:middle; pointer-events:none; }
     .gen-battery-soc { fill:#b5f9bb; font-size:10px; font-weight:750; }
     .screen[data-hide-gen-labels] :is(.inverter-label,.gen-battery-label,.gen-home-label) { display:none; }
@@ -6322,6 +6334,7 @@ ${gridStyles}
       const language = storedLanguage() ?? (config.language === "en" ? "en" : "uk");
       if (language !== config.language) { this.setConfig({ ...config, language }, true); return; }
       const look = this.visualConfig().lcd_theme;
+      this.updateGen2d(look === "technika" || (look === "3d" && Boolean(this.missing3dFiles)));
       const technika = look === "technika" || look === "3d";
       this.dataset.theme = technika ? "technika" : "classic";
       // 3D is built on ТЕХНіКА (menus, flows, palette) and swaps the main-screen gauges for pictures.
@@ -6667,7 +6680,9 @@ ${gridStyles}
           : `<p class="ap-note">${t("КЛАСіК keeps the original Deye flow lines. Motion settings are in ТЕХНіКА and 3D.", "КЛАСіК зберігає оригінальні лінії потоків Deye. Налаштування руху — у ТЕХНіКА та 3D.")}</p>`;
       } else body = `<div class="ap-grid">
           ${row("theme", t("Theme", "Тема"), button("lcd_theme", "classic", "КЛАСіК") + button("lcd_theme", "technika", this.gridInverter ? "GEN 2D" : "ТЕХНіКА") + button("lcd_theme", "3d", this.gridInverter ? "GEN 3D" : "3D"))}
-          ${config.lcd_theme === "3d" && this.missing3dFiles ? `<p class="ap-note" role="status">${t("3D pictures were not found next to the card, so the usual gauges are shown. Update the card in the Marketplace (HACS) and reload the page.", "Картинки 3D не знайдено поруч із карткою, тому показано звичайні шкали. Оновіть картку в Маркетплейсі (HACS) і перезавантажте сторінку.")}</p>` : ""}
+          ${config.lcd_theme === "3d" && this.missing3dFiles ? `<p class="ap-note" role="status">${this.gridInverter
+            ? t("A 3D image failed to load.", "Не вдалося завантажити 3D-зображення.") + (typeof this.missing3dFiles === "string" ? ` <b>${escapeHtml(this.missing3dFiles)}</b>` : "") + " " + t("Unzip deye-lcd-gen.zip from the release and copy the JS and WebP files into the same folder. Then reload the page.", "Розпакуйте deye-lcd-gen.zip із релізу й покладіть JS і WebP-файли в одну папку. Потім перезавантажте сторінку.")
+            : t("3D pictures were not found next to the card. Update the card in HACS and reload the page.", "Не знайдено 3D-зображення поруч із карткою. Оновіть картку в HACS і перезавантажте сторінку.")}</p>` : ""}
           ${show3d ? row("scene3d", t("3D view", "Режим 3D"), button("lcd_scene3d", "scene", t("Scene", "Сцена")) + button("lcd_scene3d", "separate", t("Separate", "Окремо"))) : ""}
           <span class="ap-label" id="ap-mode">${t("Look", "Вигляд")}</span>
           <div class="ap-seg ap-look" role="group" aria-labelledby="ap-mode">
@@ -8130,6 +8145,16 @@ ${gridStyles}
       }
     }
 
+    updateGen2d(enabled) {
+      if (!this.gridInverter) return;
+      this.screen.toggleAttribute("data-gen-2d", enabled);
+      if (!enabled) return;
+      for (const image of this.screen.querySelectorAll("[data-gen-2d-icon]:not([href])")) {
+        image.addEventListener("load", () => image.setAttribute("data-ready", ""), { once:true });
+        image.setAttribute("href", genIconUrl(image.getAttribute("data-gen-2d-icon")));
+      }
+    }
+
     update3d(force = false) {
       // Pictures are only requested while the 3D theme is on; day or night follows sun.sun.
       if (this.dataset.look !== "3d") return;
@@ -8149,7 +8174,7 @@ ${gridStyles}
         if (!image.hasAttribute("data-watch3d")) {
           // A picture that cannot be loaded switches the card back to the usual ТЕХНіКА gauges instead of empty circles.
           image.setAttribute("data-watch3d", "");
-          image.addEventListener("error", () => this.missing3d());
+          image.addEventListener("error", () => this.missing3d(image));
         }
         // 0.8.37 · No grid: the scene and the grid picture show the repair crew at the poles.
         if (image.hasAttribute("data-scene3d")) {
@@ -8163,11 +8188,13 @@ ${gridStyles}
       }
     }
 
-    missing3d() {
+    missing3d(image) {
       if (this.missing3dFiles || this.dataset.look !== "3d") return;
-      this.missing3dFiles = true;
+      const file = image.getAttribute("href")?.split("?")[0].split("/").at(-1);
+      this.missing3dFiles = file || true;
       delete this.dataset.look;
       this.removeAttribute("data-night");
+      this.updateGen2d(true);
       if (!this.appearanceDialog.hidden && !this.workshopView) this.renderAppearance();
     }
 

@@ -13,10 +13,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Publish HACS assets
+      - name: Package the manual installation
+        run: zip deye-lcd-gen.zip deye-lcd-gen.js 2d-gen-*.webp 3d-*.webp README.md LICENSE
+      - name: Publish release assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --verify-tag \
             --title "Gen-lcd-home $GITHUB_REF_NAME" --generate-notes \
-            deye-lcd-gen.js 3d-*.webp
+            deye-lcd-gen.js 2d-gen-*.webp 3d-*.webp deye-lcd-gen.zip
