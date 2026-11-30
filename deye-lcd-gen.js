@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.6.1";
+  const version = "GEN 3.7.0";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -8327,7 +8327,7 @@ ${gridStyles}
       this.genMicro = this.screen.querySelector("[data-gen-micro]");
       this.genMicroImage = this.genMicro.querySelector("image");
       this.genMicroPower = this.genMicro.querySelector("[data-gen-micro-power]");
-      onActivate(this.genMicro, () => this.showEntity(this.config?.micro_power));
+      onActivate(this.genMicro, () => this.showEntity(this.config?.micro_power || this.config?.micro_power_2));
       this.genBatterySoc = battery.querySelector("[data-gen-battery-soc]");
       this.genBattery = battery;
       this.genBatteryPower = battery.querySelector("[data-gen-battery-power]");
@@ -8370,7 +8370,8 @@ ${gridStyles}
           selector: { number: { min: 0.01, step: 0.01, mode: "box", unit_of_measurement: "kW" } },
         }]),
         { key: "battery_power", label: "Потужність акумулятора", english: "Battery power" },
-        { key: "micro_power", label: "Потужність мікроінвертора", english: "Microinverter power" },
+        { key: "micro_power", label: "Сенсор потужності мікроінвертора 1", english: "Microinverter power sensor 1" },
+        { key: "micro_power_2", label: "Сенсор потужності мікроінвертора 2", english: "Microinverter power sensor 2" },
         { key: "makeskyblue_power", label: "Потужність заряджання MakeSkyBlue", english: "MakeSkyBlue charging power" },
         { key: "invert_makeskyblue", label: "Інвертувати потужність MakeSkyBlue", english: "Invert MakeSkyBlue power", selector: { boolean: {} } },
         { key: "battery_soc", label: "Заряд (%) або напруга (В) акумулятора", english: "Battery charge (%) or voltage (V)" },
@@ -8438,7 +8439,8 @@ ${gridStyles}
         ? sources.map(({ entity, sign }) => signed(watts(states[entity]), sign === "-"))
         : [gridOff ? 0 : grid, powers.hybrid_inverter_power, powers.grid_inverter_power];
       const homePower = homeInputs.includes(null) ? null : homeInputs.reduce((sum, power) => sum + power, 0);
-      const showMicro = Boolean(this.config.micro_power);
+      const microSources = [{ id: this.config.micro_power }, { id: this.config.micro_power_2 }];
+      const showMicro = microSources.some(source => source.id);
       this.genMicro.toggleAttribute("hidden", !showMicro);
       this.genHome.setAttribute("transform", `translate(${showMicro ? 173 : 202} 71)`);
       this.genHomeLabel.setAttribute("x", showMicro ? "0" : "42");
@@ -8450,7 +8452,7 @@ ${gridStyles}
       this.setFlow("gen-home", showMicro ? null : homePower, 0);
       this.setFlow("gen-home-left", showMicro ? homePower : null, 0);
       const kw = this.t("kW", "кВт");
-      const microPower = showMicro ? watts(states[this.config.micro_power]) : null;
+      const microPower = powerTotal(microSources, states);
       this.setFlow("gen-micro", microPower);
       if (showMicro) {
         if (!this.genMicroImage.hasAttribute("href")) this.genMicroImage.setAttribute("href", genIconUrl("microinverter"));
