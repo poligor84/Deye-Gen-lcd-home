@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.1";
+  const version = "GEN 3.7.2";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -6778,6 +6778,13 @@ ${gridStyles}
         ? parts.weekday[0].toLocaleUpperCase(locale) + parts.weekday.slice(1)
         : this.t(parts.weekday, weekdays[parts.weekday]);
       this.weekday.setAttribute("lang", this.t("en", "uk"));
+      if (this.gridInverter) {
+        const afternoon = Number(parts.hour) >= 13;
+        if (this.clockAfternoon !== afternoon) {
+          this.clockAfternoon = afternoon;
+          this.update3d();
+        }
+      }
     }
 
     openDetails(key) {
@@ -8183,15 +8190,17 @@ ${gridStyles}
     }
 
     update3d(force = false) {
-      // Pictures are only requested while the 3D theme is on; day or night follows sun.sun.
+      // Day or night follows sun.sun. The GEN scene also follows the card's clock in daylight.
       if (this.dataset.look !== "3d") return;
       const night = this.hassData?.states?.["sun.sun"]?.state === "below_horizon";
       const scene = this.dataset.scene === "scene";
       const outage = Boolean(this.gridOff3d);
-      if (!force && this.night3d === night && this.scene3d === scene && this.outage3d === outage) return;
+      const afternoon = scene && this.gridInverter && !night && this.clockAfternoon && !this.missingAfternoon3d;
+      if (!force && this.night3d === night && this.scene3d === scene && this.outage3d === outage && this.afternoon3d === afternoon) return;
       this.night3d = night;
       this.scene3d = scene;
       this.outage3d = outage;
+      this.afternoon3d = afternoon;
       this.toggleAttribute("data-night", night);
       for (const image of this.screen.querySelectorAll("[data-obj3d], [data-src3d], [data-scene3d]")) {
         // Only the pictures of the chosen view are requested: the scene, or a picture in every gauge.
@@ -8205,7 +8214,7 @@ ${gridStyles}
         }
         // 0.8.37 · No grid: the scene and the grid picture show the repair crew at the poles.
         if (image.hasAttribute("data-scene3d")) {
-          const time = night ? "night" : "day";
+          const time = night ? "night" : afternoon ? "afternoon" : "day";
           const sceneName = this.gridInverter ? `gen-scene_${time}` : `scene_${time}_summer${outage ? "_outage" : ""}`;
           image.setAttribute("href", asset3d(sceneName));
         }
@@ -8218,6 +8227,11 @@ ${gridStyles}
     missing3d(image) {
       if (this.missing3dFiles || this.dataset.look !== "3d") return;
       const file = image.getAttribute("href")?.split("?")[0].split("/").at(-1);
+      if (file === "3d-gen-scene_afternoon.webp") {
+        this.missingAfternoon3d = true;
+        this.update3d();
+        return;
+      }
       this.missing3dFiles = file || true;
       delete this.dataset.look;
       this.removeAttribute("data-night");
