@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.3";
+  const version = "GEN 3.7.4";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -667,14 +667,16 @@
     return value === null ? null : (invert ? -value : value);
   }
 
-  function isGridDisconnected(statusEntity, voltageEntity) {
+  function isGridDisconnected(statusEntity, ...voltageEntities) {
     if (statusEntity?.state === "off") return true;
     if (statusEntity?.state === "on") return false;
-    // Without a status entity: below 20 V on the grid input counts as no grid (inverters often show a few volts of residual voltage).
-    const unit = voltageEntity?.attributes?.unit_of_measurement?.trim().toLowerCase() || "v";
-    const factor = { v:1, "в":1, mv:0.001, "мв":0.001, kv:1000, "кв":1000 }[unit];
-    const volts = reading(voltageEntity);
-    return factor !== undefined && volts !== null && volts * factor < gridOffVoltage;
+    // Each configured phase must report below 20 V, allowing for residual voltage.
+    return voltageEntities.length > 0 && voltageEntities.every(entity => {
+      const unit = entity?.attributes?.unit_of_measurement?.trim().toLowerCase() || "v";
+      const factor = { v:1, "в":1, mv:0.001, "мв":0.001, kv:1000, "кв":1000 }[unit];
+      const volts = reading(entity);
+      return factor !== undefined && volts !== null && volts * factor < gridOffVoltage;
+    });
   }
 
   function formatPower(w, keepSmallReading = false) {
@@ -3169,16 +3171,25 @@
     /* 0.8.37 · Beacon on the repair truck: only while there is no grid. */
     .gen-grid-repair { display:none; pointer-events:none; }
     :host([data-grid-off]) .gen-grid-repair { display:inline; }
+    .gen-repair-night-light { display:none; }
+    :host([data-night]) .gen-repair-night-light { display:inline; }
+    :host([data-night]) .gen-grid-repair [data-grid-repair] { filter:url(#gen-repair-moonlight); }
     .beacon3d { display:none; pointer-events:none; }
     :host([data-grid-off]) .beacon3d { display:inline; }
     .bc-halo { fill:#ffae2b; opacity:.45; filter:url(#deye-3d-soft); }
     .bc-core { fill:#ffd36b; }
     .beacon3d { animation:bc-blink 1s steps(1) infinite; }
     @keyframes bc-blink { 0%, 55% { opacity:1; } 56%, 100% { opacity:.15; } }
+    :host([data-night]) .gen-grid-repair .bc-halo { transform:scale(2.8); }
+    :host([data-night][data-motion="on"]) .gen-grid-repair .beacon3d { animation:gen-repair-beacon 2.8s ease-in-out infinite; }
+    @keyframes gen-repair-beacon {
+      0%, 18%, 36%, 100% { opacity:.38; }
+      9%, 27% { opacity:1; }
+    }
     :host([data-motion="off"]) .beacon3d { animation:none; }
     @media (prefers-reduced-motion:reduce) {
       .outage-x .ox-pulse { display:none; }
-      .outage-x .ox-core, .beacon3d { animation:none; }
+      .outage-x .ox-core, .beacon3d, :host([data-night][data-motion="on"]) .gen-grid-repair .beacon3d { animation:none; }
     }
     /* The charge sits outside the arc, top-left of the battery gauge, so it never meets the power number. */
     :host([data-look="3d"]) .gauge .soc { transform:translate(-46px, -26px); font-size:11px; }
@@ -5991,6 +6002,17 @@ ${gridStyles}
             <filter id="deye-3d-glow" filterUnits="userSpaceOnUse" x="-70" y="-70" width="140" height="140"><feGaussianBlur stdDeviation="1.5"/></filter>
             <filter id="deye-3d-ring-glow" filterUnits="userSpaceOnUse" x="150" y="90" width="104" height="104"><feGaussianBlur stdDeviation="1.6"/></filter>
             <filter id="deye-3d-soft" filterUnits="userSpaceOnUse" x="-400" y="-400" width="1200" height="1100"><feGaussianBlur stdDeviation="1.1"/></filter>
+            ${gridInverter ? `<filter id="gen-repair-moonlight" color-interpolation-filters="sRGB">
+              <feComponentTransfer><feFuncR type="linear" slope=".62"/><feFuncG type="linear" slope=".69"/><feFuncB type="linear" slope=".84"/></feComponentTransfer>
+            </filter>
+            <linearGradient id="gen-repair-beam" gradientUnits="userSpaceOnUse" x1="324" y1="113" x2="301" y2="123">
+              <stop offset="0" stop-color="#fff4ca" stop-opacity=".58"/>
+              <stop offset="1" stop-color="#ffedb6" stop-opacity="0"/>
+            </linearGradient>
+            <radialGradient id="gen-repair-pool">
+              <stop offset="0" stop-color="#ffeba8" stop-opacity=".43"/>
+              <stop offset="1" stop-color="#ffeba8" stop-opacity="0"/>
+            </radialGradient>` : ""}
             ${["green", "yellow", "red"].map(tone => `<filter id="deye-alarm-${tone}" x="-60%" y="-60%" width="220%" height="220%">
               <feMorphology in="SourceAlpha" operator="dilate" radius=".9" result="near"/>
               <feMorphology in="SourceAlpha" operator="dilate" radius="2" result="wide"/>
@@ -6011,8 +6033,18 @@ ${gridStyles}
             <image class="scene3d-bg" x="0" y="0" width="400" height="268" preserveAspectRatio="xMidYMid slice" data-scene3d/>
             ${poleWires("pole_scene_", sceneGridWires, scenePoint, .7)}
             ${gridInverter ? `<g class="gen-grid-repair">
-              <image x="317" y="99" width="32" height="18" data-grid-repair/>
-              ${beacon3d([330, 103], 1)}
+              <g class="gen-repair-night-light">
+                <ellipse cx="308" cy="120" rx="13" ry="4" fill="url(#gen-repair-pool)" transform="rotate(-17 308 120)"/>
+                <path d="M320.5 111.2L296 117L299 123Z M326 112.5L302 123L309 126Z" fill="url(#gen-repair-beam)" filter="url(#deye-3d-soft)"/>
+              </g>
+              <image x="313" y="75" width="42" height="43" data-grid-repair/>
+              <g class="gen-repair-night-light" fill="#fff7d9">
+                <ellipse cx="320.5" cy="111.2" rx="1.6" ry="1.2" filter="url(#deye-3d-soft)"/>
+                <ellipse cx="326" cy="112.5" rx="1.8" ry="1.3" filter="url(#deye-3d-soft)"/>
+                <ellipse cx="320.5" cy="111.2" rx=".72" ry=".46"/>
+                <ellipse cx="326" cy="112.5" rx=".85" ry=".52"/>
+              </g>
+              ${beacon3d([330, 100], 1)}
             </g>` : `<g class="scene3d-anim">${smoke3d(...scenePoint(1328, 668).map(n => n.toFixed(1)), false)}</g>
               ${beacon3d(scenePoint(1257, 390), .95)}
               ${alarm3d(scenePoint(1272, 830), 46, 13, scenePoint(1283, 680), 3)}`}
@@ -8393,7 +8425,9 @@ ${gridStyles}
           english: `${field.english} — scale maximum (kW)`,
           selector: { number: { min: 0.01, step: 0.01, mode: "box", unit_of_measurement: "kW" } },
         }]),
-        { key: "grid_voltage", label: "Напруга на вході мережі", english: "Grid input voltage" },
+        { key: "grid_voltage", label: "Напруга мережі — фаза A", english: "Grid voltage — phase A" },
+        { key: "grid_voltage_b", label: "Напруга мережі — фаза B", english: "Grid voltage — phase B" },
+        { key: "grid_voltage_c", label: "Напруга мережі — фаза C", english: "Grid voltage — phase C" },
         { key: "grid_connected", label: "Стан підключення до мережі", english: "Grid connection status", selector: { entity: { domain: "binary_sensor" } } },
         { key: "battery_power", label: "Потужність акумулятора", english: "Battery power" },
         { key: "micro_power", label: "Сенсор потужності мікроінвертора 1", english: "Microinverter power sensor 1" },
@@ -8438,7 +8472,9 @@ ${gridStyles}
         if (key === "grid_inverter_power") this.setGauge(key, gridInverterPower, true);
         else this.setGauge(key, powers[key], key === "hybrid_inverter_power");
       }
-      const gridOff = isGridDisconnected(states[this.config.grid_connected], states[this.config.grid_voltage]);
+      const { grid_connected, grid_voltage, grid_voltage_b, grid_voltage_c } = this.config;
+      const phaseVoltages = [grid_voltage, grid_voltage_b, grid_voltage_c].filter(Boolean).map(id => states[id]);
+      const gridOff = isGridDisconnected(states[grid_connected], ...phaseVoltages);
       this.toggleAttribute("data-grid-off", gridOff);
       this.gridOff3d = gridOff;
       this.update3d();
@@ -8465,8 +8501,10 @@ ${gridStyles}
       }
       this.screen.toggleAttribute("data-hide-gen-labels", this.config.hide_device_labels === true);
       const sources = homePowerSources(this.config).filter(source => source?.entity);
+      const readings = sources.map(({ entity, sign }) => signed(watts(states[entity]), sign === "-"));
+      const hasReading = readings.some(value => value !== null);
       const homeInputs = sources.length
-        ? sources.map(({ entity, sign }) => signed(watts(states[entity]), sign === "-"))
+        ? readings.map((value, index) => value ?? (hasReading && sources[index].zero_when_unavailable === true ? 0 : null))
         : [gridOff ? 0 : grid, powers.hybrid_inverter_power, powers.grid_inverter_power];
       const homePower = homeInputs.includes(null) ? null : homeInputs.reduce((sum, power) => sum + power, 0);
       const microSources = [{ id: this.config.micro_power }, { id: this.config.micro_power_2 }];
@@ -8530,6 +8568,8 @@ ${gridStyles}
         h3,p{margin:0 0 8px}
         p{color:var(--secondary-text-color);font-size:13px}
         .row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;margin-bottom:8px}
+        .source-fallback{grid-column:1/-1;display:flex;align-items:center;gap:6px;font-size:13px}
+        .source-fallback input{margin:0;accent-color:var(--primary-color)}
         select,button{font:inherit;color:var(--primary-text-color);background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:6px;padding:8px}
       </style>
       <ha-form></ha-form>
@@ -8577,28 +8617,36 @@ ${gridStyles}
       while (this.rows.children.length > sources.length) this.rows.lastElementChild.remove();
       sources.forEach((source, index) => {
         const row = this.rows.children[index] ?? this.addSourceRow(index);
-        const [form, sign, remove] = row.children;
+        const [form, sign, remove, fallback] = row.children;
         form.data = { entity: source?.entity };
         form.computeLabel = () => t("Power sensor", "Сенсор потужності");
         sign.value = source?.sign === "-" ? "-" : "+";
         sign.setAttribute("aria-label", t("Operation", "Дія"));
         remove.setAttribute("aria-label", t("Remove sensor", "Видалити сенсор"));
+        fallback.firstElementChild.disabled = !source?.entity;
+        fallback.firstElementChild.checked = source?.zero_when_unavailable === true;
+        fallback.lastElementChild.textContent = t("Use 0 if this sensor is unavailable", "Підставляти 0, якщо сенсор недоступний");
       });
     }
 
     addSourceRow(index) {
       const row = document.createElement("div");
       row.className = "row";
-      row.innerHTML = '<ha-form></ha-form><select><option value="+">+</option><option value="-">−</option></select><button type="button">×</button>';
-      const [form, sign, remove] = row.children;
+      row.innerHTML = `<ha-form></ha-form><select><option value="+">+</option><option value="-">−</option></select><button type="button">×</button>
+        <label class="source-fallback"><input type="checkbox"><span></span></label>`;
+      const [form, sign, remove, fallback] = row.children;
+      const checkbox = fallback.firstElementChild;
       form.hass = this.hassData;
       form.schema = [{ name: "entity", selector: { entity: { domain: "sensor" } } }];
       const update = patch => this.saveSources(homePowerSources(this.config).map((source, i) => i === index ? { ...source, ...patch } : source));
       form.addEventListener("value-changed", event => {
         event.stopPropagation();
-        if (event.target === form && event.detail?.value) update({ entity: event.detail.value.entity || "" });
+        if (event.target !== form || !event.detail?.value) return;
+        const entity = event.detail.value.entity || "";
+        if (entity !== (homePowerSources(this.config)[index]?.entity || "")) update({ entity, zero_when_unavailable: false });
       });
       sign.addEventListener("change", () => update({ sign: sign.value }));
+      checkbox.addEventListener("change", () => update({ zero_when_unavailable: checkbox.checked }));
       remove.addEventListener("click", () => this.saveSources(homePowerSources(this.config).filter((_, i) => i !== index)));
       this.rows.append(row);
       return row;
