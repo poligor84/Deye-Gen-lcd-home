@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.2";
+  const version = "GEN 3.7.3";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -3167,6 +3167,8 @@
     :host([data-motion="off"]) .outage-x .ox-pulse { display:none; }
     :host([data-motion="off"]) .outage-x .ox-core { animation:none; }
     /* 0.8.37 · Beacon on the repair truck: only while there is no grid. */
+    .gen-grid-repair { display:none; pointer-events:none; }
+    :host([data-grid-off]) .gen-grid-repair { display:inline; }
     .beacon3d { display:none; pointer-events:none; }
     :host([data-grid-off]) .beacon3d { display:inline; }
     .bc-halo { fill:#ffae2b; opacity:.45; filter:url(#deye-3d-soft); }
@@ -3174,6 +3176,10 @@
     .beacon3d { animation:bc-blink 1s steps(1) infinite; }
     @keyframes bc-blink { 0%, 55% { opacity:1; } 56%, 100% { opacity:.15; } }
     :host([data-motion="off"]) .beacon3d { animation:none; }
+    @media (prefers-reduced-motion:reduce) {
+      .outage-x .ox-pulse { display:none; }
+      .outage-x .ox-core, .beacon3d { animation:none; }
+    }
     /* The charge sits outside the arc, top-left of the battery gauge, so it never meets the power number. */
     :host([data-look="3d"]) .gauge .soc { transform:translate(-46px, -26px); font-size:11px; }
     :host([data-look="3d"]) .parallel { fill:#eafff0; }
@@ -6004,7 +6010,10 @@ ${gridStyles}
           <g class="look3d-only scene3d" aria-hidden="true">
             <image class="scene3d-bg" x="0" y="0" width="400" height="268" preserveAspectRatio="xMidYMid slice" data-scene3d/>
             ${poleWires("pole_scene_", sceneGridWires, scenePoint, .7)}
-            ${gridInverter ? "" : `<g class="scene3d-anim">${smoke3d(...scenePoint(1328, 668).map(n => n.toFixed(1)), false)}</g>
+            ${gridInverter ? `<g class="gen-grid-repair">
+              <image x="317" y="99" width="32" height="18" data-grid-repair/>
+              ${beacon3d([330, 103], 1)}
+            </g>` : `<g class="scene3d-anim">${smoke3d(...scenePoint(1328, 668).map(n => n.toFixed(1)), false)}</g>
               ${beacon3d(scenePoint(1257, 390), .95)}
               ${alarm3d(scenePoint(1272, 830), 46, 13, scenePoint(1283, 680), 3)}`}
           </g>
@@ -8333,6 +8342,7 @@ ${gridStyles}
   class DeyeLcdGridInverter extends DeyeLcd {
     constructor() {
       super(gridInverterLayout);
+      this.gridRepairImage = this.screen.querySelector("[data-grid-repair]");
       const battery = this.shadowRoot.querySelector("[data-gen-battery]");
       this.genPictures = this.screen.querySelectorAll("[data-gen-picture]");
       this.genHome = this.screen.querySelector("[data-gen-home]");
@@ -8383,6 +8393,8 @@ ${gridStyles}
           english: `${field.english} — scale maximum (kW)`,
           selector: { number: { min: 0.01, step: 0.01, mode: "box", unit_of_measurement: "kW" } },
         }]),
+        { key: "grid_voltage", label: "Напруга на вході мережі", english: "Grid input voltage" },
+        { key: "grid_connected", label: "Стан підключення до мережі", english: "Grid connection status", selector: { entity: { domain: "binary_sensor" } } },
         { key: "battery_power", label: "Потужність акумулятора", english: "Battery power" },
         { key: "micro_power", label: "Сенсор потужності мікроінвертора 1", english: "Microinverter power sensor 1" },
         { key: "micro_power_2", label: "Сенсор потужності мікроінвертора 2", english: "Microinverter power sensor 2" },
@@ -8427,8 +8439,12 @@ ${gridStyles}
         else this.setGauge(key, powers[key], key === "hybrid_inverter_power");
       }
       const gridOff = isGridDisconnected(states[this.config.grid_connected], states[this.config.grid_voltage]);
+      this.toggleAttribute("data-grid-off", gridOff);
       this.gridOff3d = gridOff;
       this.update3d();
+      if (gridOff && this.dataset.look === "3d" && this.dataset.scene === "scene" && !this.gridRepairImage.hasAttribute("href")) {
+        this.gridRepairImage.setAttribute("href", asset3d("gen-grid-repair"));
+      }
       const polePower = this.dataset.look === "3d" && this.dataset.motion !== "off" && !gridOff ? grid : null;
       for (let index = 0; index < 3; index++) {
         this.setFlow(`pole_tile_${index}`, this.dataset.scene === "separate" ? polePower : null);
