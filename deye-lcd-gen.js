@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.4";
+  const version = "GEN 3.7.5";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -1024,6 +1024,12 @@
       ${icon === "house" ? `<g class="alarm-glow" aria-hidden="true">${dialIcon(icon)}</g>` : ""}
       ${gridInverter ? gen2dIcon(icon, 61, -31) : ""}
       <g class="symbol ${isBattery ? "single-battery" : ""}${gridInverter ? " gen-icon-fallback" : ""}" transform="translate(0 ${isBattery ? "11" : "0"})">${dialIcon(icon)}</g>
+      ${gridInverter && icon === "grid" ? `<g class="gen-grid-warning" transform="translate(1 16) scale(.72)">
+        <title ${textAttributes(pair("Grid unavailable", "Мережа відсутня"))}>Мережа відсутня</title>
+        <circle class="gen-grid-warning-halo" r="13" fill="#f3a330"/>
+        <path d="M-1.6-8.3Q0-11 1.6-8.3L10.1 6Q11.4 8.4 8.4 8.4H-8.4Q-11.4 8.4-10.1 6Z" fill="#ffc65b" stroke="#493413" stroke-width="1.5"/>
+        <path d="M.6-5.7-3.25.8H-.4l-1.15 4.8 5.25-6.6H.5l2.25-4.7Z" fill="#33220d"/>
+      </g>` : ""}
       ${isBattery ? `<g class="dual-battery">
         <g class="symbol" transform="translate(0 4) scale(1.45)">${dialIcon("dual")}</g>
         <text class="soc-side" x="-43" y="-33" data-soc-left="">—</text>
@@ -1048,7 +1054,7 @@
       <path class="technika-only technika-arrow ${direction}" d="M${x} ${y}L${tail} ${y - 3.8}L${notch} ${y}L${tail} ${y + 3.8}Z"/>`;
   }
 
-  function wire({ name, from, bendX, via, to, hidden = false }) {
+  function wire({ name, from, bendX, via, to, hidden = false }, gridInverter) {
     const path = via
       ? `M${from.join(" ")}L${via.join(" ")}L${to.join(" ")}`
       : `M${from.join(" ")}H${bendX}V${to[1]}H${to[0]}`;
@@ -1060,6 +1066,7 @@
       ? arrowAt(to, via, "forward") + arrowAt(from, via, "backward")
       : flowArrows(to, bendX, "forward") + flowArrows(from, bendX, "backward");
     return `<g class="wire" data-wire="${name}" data-flow="off"${hidden ? " hidden" : ""}>
+      ${gridInverter ? `<path class="gen-wire-outline" d="${path}" aria-hidden="true"/>` : ""}
       <path class="wire-track" d="${path}"/>
       ${arrows}
       <circle class="classic-only dot forward" r="2.8"><animateMotion dur="2s" path="${path}" repeatCount="indefinite"/></circle>
@@ -3158,6 +3165,13 @@
     :host([data-look="3d"][data-scene="scene"]) .bat-time text { paint-order:stroke; stroke:rgba(0,0,0,.38); stroke-width:2px; stroke-linejoin:round; }
     /* 0.8.37 · No grid in 3D: a glowing red cross on the dotted grid line instead of the «Off grid» label. */
     :host([data-look="3d"]) .grid-outage .outage-legacy { display:none; }
+    .gen-grid-warning { display:none; }
+    :host([data-grid-off]) .screen[data-gen-2d] .gen-grid-warning { display:inline; }
+    .screen[data-gen-2d] .outage-legacy text { display:none; }
+    .screen[data-grid-inverter] [data-zero-power], .screen[data-grid-inverter] .value[data-zero-power] + .unit { display:none; }
+    .gen-grid-warning-halo { opacity:.24; }
+    :host([data-motion="on"]) .gen-grid-warning-halo { animation:gen-grid-warning-pulse 2s ease-in-out infinite; }
+    @keyframes gen-grid-warning-pulse { 0%, 100% { opacity:.16; } 50% { opacity:.45; } }
     .outage-x path { fill:none; stroke-linecap:round; }
     .outage-x .ox-core { stroke:#ff3b30; stroke-width:2.6; }
     .outage-x .ox-glow { stroke:#ff2a1f; stroke-width:4.5; opacity:.8; }
@@ -3190,6 +3204,7 @@
     @media (prefers-reduced-motion:reduce) {
       .outage-x .ox-pulse { display:none; }
       .outage-x .ox-core, .beacon3d, :host([data-night][data-motion="on"]) .gen-grid-repair .beacon3d { animation:none; }
+      :host([data-motion="on"]) .gen-grid-warning-halo { animation:none; }
     }
     /* The charge sits outside the arc, top-left of the battery gauge, so it never meets the power number. */
     :host([data-look="3d"]) .gauge .soc { transform:translate(-46px, -26px); font-size:11px; }
@@ -3476,6 +3491,24 @@
     :host([data-theme="technika"]) .flow-layer[data-level="2"] { --flow:#2fbf6a; --flow-edge:#2fbf6a; }
     :host([data-theme="technika"]) .flow-layer[data-level="3"] { --flow:#f2b632; --flow-edge:#f2b632; }
     :host([data-theme="technika"]) .flow-layer[data-level="4"] { --flow:#e5392b; --flow-edge:#e5392b; }
+
+    .gen-wire-outline { display:none; }
+    :host([data-look="3d"][data-scene="scene"]) .screen[data-grid-inverter] .wire > :is(.gen-wire-outline, .wire-track) {
+      fill:none; stroke-dasharray:2.3 2.35; stroke-linecap:round;
+    }
+    :host([data-look="3d"][data-scene="scene"]) .screen[data-grid-inverter] .gen-wire-outline {
+      display:inline; stroke:#243318; stroke-width:2.8; opacity:.87;
+    }
+    :host([data-look="3d"][data-scene="scene"]) .screen[data-grid-inverter] .wire > .wire-track { stroke:#f1ffd0; stroke-width:1.25; }
+    :host([data-look="3d"][data-scene="scene"]) .screen[data-grid-inverter] .wire[data-disconnected] > .gen-wire-outline { opacity:.55; }
+    :host([data-look="3d"][data-scene="scene"]) .screen[data-grid-inverter] .wire[data-disconnected] > .wire-track { opacity:.44; }
+    :host([data-look="3d"][data-scene="scene"]) .screen[data-grid-inverter] .wire .particle-edge {
+      r:2.8px; stroke:#263117; stroke-width:.9;
+    }
+    :host([data-look="3d"][data-scene="scene"]) .screen[data-grid-inverter] .wire .particle-body { r:2.05px; fill:#f6ffdf; }
+    :host([data-look="3d"][data-scene="scene"]) .screen[data-grid-inverter] .wire .flow-core {
+      r:2.1px; stroke:#263117; stroke-width:.9;
+    }
 
     /* ── Smooth change between themes and looks ─────────────────────────────────────────────── */
     @media (prefers-reduced-motion:no-preference) {
@@ -6077,7 +6110,7 @@ ${gridStyles}
             <g class="classic-only">${gearIcon}</g>
             <g class="technika-only" aria-hidden="true">${technikaGear(false)}${technikaGear(true)}</g>
           </g>
-          ${wires.map(wire).join("")}
+          ${wires.map(layout => wire(layout, gridInverter)).join("")}
           <circle class="status" cx="202" cy="142" r="25" fill="${screenWhite}"/>
           <circle class="technika-only status-ring" cx="202" cy="142" r="21.75" fill="none" stroke="#719482" stroke-width=".7" aria-hidden="true"/>
           <g class="look3d-only ring3d" aria-hidden="true">
@@ -7879,8 +7912,9 @@ ${gridStyles}
       const { value, fill, gloss } = this.gauges[key];
       const magnitude = Math.abs(wattsValue ?? 0);
       const fraction = magnitude < flowThreshold ? 0 : Math.min(magnitude / (this.getGaugeScale(key) * 1000), 1);
-      value.textContent = formatPower(wattsValue, keepSmallReading);
+      value.textContent = formatPower(wattsValue, this.gridInverter || keepSmallReading);
       value.toggleAttribute("data-unavailable", wattsValue === null);
+      if (this.gridInverter) value.toggleAttribute("data-zero-power", wattsValue === 0);
       const path = fraction === 0 ? "" : arc(0, fraction);
       fill.setAttribute("d", path);
       gloss?.setAttribute("d", path);
@@ -8525,6 +8559,7 @@ ${gridStyles}
       if (showMicro) {
         if (!this.genMicroImage.hasAttribute("href")) this.genMicroImage.setAttribute("href", genIconUrl("microinverter"));
         this.genMicroPower.textContent = microPower === null ? "—" : `${formatPower(microPower, true)} ${kw}`;
+        this.genMicroPower.toggleAttribute("data-zero-power", microPower === 0);
         this.genMicroPower.removeAttribute("textLength");
         if (this.genMicroPower.getComputedTextLength?.() > 43) this.genMicroPower.setAttribute("textLength", "43");
       }
@@ -8533,6 +8568,7 @@ ${gridStyles}
         ? `${formatter.format(homePower)} ${this.t("W", "Вт")}`
         : homePower === null ? "—" : `${formatPower(homePower)} ${kw}`;
       this.genHomePower.textContent = homeReading;
+      this.genHomePower.toggleAttribute("data-zero-power", homePower === 0);
       this.genHomePower.removeAttribute("textLength");
       if (this.genHomePower.getComputedTextLength?.() > 48) this.genHomePower.setAttribute("textLength", "48");
       const showMakeSkyBlue = Boolean(this.config.makeskyblue_power);
@@ -8548,10 +8584,12 @@ ${gridStyles}
       if (showMakeSkyBlue) {
         if (!this.makeSkyBlueImage.hasAttribute("href")) this.makeSkyBlueImage.setAttribute("href", genIconUrl("makeskyblue"));
         this.makeSkyBluePower.textContent = controllerPower === null ? "—" : `${formatPower(controllerPower, true)} ${kw}`;
+        this.makeSkyBluePower.toggleAttribute("data-zero-power", controllerPower === 0);
       }
       this.genBatterySoc.textContent = batteryVoltage === null ? percent(charge(batteryCharge))
         : `${(preferEnglish(this.config) ? englishMeasurementFormat : measurementFormat).format(batteryVoltage)} ${this.t("V", "В")}`;
-      this.genBatteryPower.textContent = batteryPower === null ? "—" : `${formatPower(batteryPower)} ${kw}`;
+      this.genBatteryPower.textContent = batteryPower === null ? "—" : `${formatPower(batteryPower, true)} ${kw}`;
+      this.genBatteryPower.toggleAttribute("data-zero-power", batteryPower === 0);
       this.screen.dataset.gridFlow = gridOff || grid === null || Math.abs(grid) < flowThreshold ? "idle" : grid < 0 ? "export" : "import";
       this.updateStatus(states, Object.values(powers));
       this.cardName.textContent = typeof this.config.name === "string" ? this.config.name : "";
