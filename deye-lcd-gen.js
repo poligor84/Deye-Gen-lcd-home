@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.6";
+  const version = "GEN 3.7.7";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -1056,6 +1056,28 @@
       <path class="technika-only technika-arrow ${direction}" d="M${x} ${y}L${tail} ${y - 3.8}L${notch} ${y}L${tail} ${y + 3.8}Z"/>`;
   }
 
+  function sceneFlowArrows(points) {
+    let start = points[0];
+    let end = points[1];
+    let longest = 0;
+    for (let index = 1; index < points.length; index++) {
+      const previous = points[index - 1];
+      const next = points[index];
+      const length = Math.hypot(next[0] - previous[0], next[1] - previous[1]);
+      if (length <= longest) continue;
+      start = previous;
+      end = next;
+      longest = length;
+    }
+    const x = (start[0] + end[0]) / 2;
+    const y = (start[1] + end[1]) / 2;
+    const angle = Math.atan2(end[1] - start[1], end[0] - start[0]) * 180 / Math.PI;
+    return `<g class="gen-scene-arrows" transform="translate(${x} ${y}) rotate(${angle})" aria-hidden="true">
+      <path class="forward" d="M5 0-4.5-3.7-3 0-4.5 3.7Z"/>
+      <path class="backward" d="M-5 0 4.5-3.7 3 0 4.5 3.7Z"/>
+    </g>`;
+  }
+
   function wire({ name, from, bendX, via, to, hidden = false }, gridInverter) {
     const path = via
       ? `M${from.join(" ")}L${via.join(" ")}L${to.join(" ")}`
@@ -1074,7 +1096,7 @@
       <circle class="classic-only dot forward" r="2.8"><animateMotion dur="2s" path="${path}" repeatCount="indefinite"/></circle>
       <circle class="classic-only dot backward" r="2.8"><animateMotion dur="2s" path="${path}" repeatCount="indefinite" calcMode="linear" keyTimes="0;1" keyPoints="1;0"/></circle>
       <g class="technika-only flow-layer" aria-hidden="true"></g>
-      ${gridInverter ? arrows : ""}
+      ${gridInverter ? arrows + sceneFlowArrows(via ? [from, via, to] : [from, [bendX, from[1]], [bendX, to[1]], to]) : ""}
       ${name === "grid" ? `<g class="grid-outage" role="img" aria-label="Мережу від’єднано">
         <g class="outage-legacy">
           <text x="259" y="77">Off grid</text>
@@ -3498,7 +3520,7 @@
     :host([data-theme="technika"]) .flow-layer[data-level="3"] { --flow:#f2b632; --flow-edge:#f2b632; }
     :host([data-theme="technika"]) .flow-layer[data-level="4"] { --flow:#e5392b; --flow-edge:#e5392b; }
 
-    .gen-wire-outline { display:none; }
+    .gen-wire-outline, .gen-scene-arrows { display:none; }
     :host([data-look="3d"][data-scene="scene"]) .screen[data-grid-inverter] .wire > :is(.gen-wire-outline, .wire-track) {
       fill:none; stroke-dasharray:2.3 2.35; stroke-linecap:round;
     }
@@ -3508,8 +3530,9 @@
     :host([data-look="3d"][data-scene="scene"]) .screen[data-grid-inverter] .wire > .wire-track { stroke:#f1ffd0; stroke-width:1.25; }
     :host([data-look="3d"][data-scene="scene"]) .screen[data-grid-inverter] .wire[data-disconnected] > .gen-wire-outline { opacity:.55; }
     :host([data-look="3d"][data-scene="scene"]) .screen[data-grid-inverter] .wire[data-disconnected] > .wire-track { opacity:.44; }
-    :host([data-look="3d"][data-scene="scene"]) .screen[data-grid-inverter] .wire .technika-arrow {
-      fill:#c9ff89; stroke:#243318; stroke-width:1.1; stroke-linejoin:round;
+    :host([data-look="3d"][data-scene="scene"]) .screen[data-grid-inverter] .wire .technika-arrow { display:none; }
+    :host([data-look="3d"][data-scene="scene"]) .screen[data-grid-inverter] .gen-scene-arrows {
+      display:inline; fill:#d8ff99; stroke:#243318; stroke-width:1.4; stroke-linejoin:round; pointer-events:none;
     }
     :host([data-look="3d"][data-scene="scene"]) .screen[data-grid-inverter] .wire .particle-edge {
       r:2.8px; stroke:#263117; stroke-width:.9;
