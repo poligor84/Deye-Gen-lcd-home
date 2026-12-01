@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.8";
+  const version = "GEN 3.7.9";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -3541,6 +3541,40 @@
     :host([data-look="3d"][data-scene="scene"]) .screen[data-grid-inverter] .wire .flow-core {
       r:2.1px; stroke:#263117; stroke-width:.9;
     }
+    :host([data-look="3d"][data-night]) .screen[data-grid-inverter] .wire > :is(.gen-wire-outline, .wire-track) {
+      stroke-dasharray:3.3 1.85 .2 1.85;
+    }
+    :host([data-look="3d"][data-scene="scene"][data-night]) .screen[data-grid-inverter] .wire > .gen-wire-outline {
+      stroke:#19261d; stroke-width:1.9; opacity:.7;
+    }
+    :host([data-look="3d"][data-scene="scene"][data-night]) .screen[data-grid-inverter] .wire[data-disconnected] > .gen-wire-outline {
+      opacity:.55;
+    }
+    :host([data-look="3d"][data-scene="scene"][data-night]) .screen[data-grid-inverter] .wire > .wire-track {
+      stroke:#e5edb9; stroke-width:.85;
+    }
+    :host([data-look="3d"][data-scene="scene"][data-night]) .screen[data-grid-inverter] .gen-scene-arrows path {
+      fill:#ecf7c3; transform:scale(.72); stroke-width:1.55;
+    }
+    :host([data-look="3d"][data-scene="separate"][data-night]) .screen[data-grid-inverter] .wire > .wire-track {
+      stroke:#d8e3ab; stroke-width:.85;
+    }
+    :host([data-look="3d"][data-scene="separate"][data-night]) .screen[data-grid-inverter] .wire .technika-arrow {
+      fill:#ecf7c3;
+    }
+
+    :host([data-look="3d"]) .screen[data-grid-inverter]:has([data-wire="grid"][data-flow="forward"]) [data-gauge="grid_power"],
+    :host([data-look="3d"]) .screen[data-grid-inverter]:has([data-wire="battery"][data-flow="forward"]) [data-gauge="hybrid_inverter_power"] {
+      --gen-direction-fill:#ff494c;
+      --gen-direction-glow:#ff3d48;
+    }
+    :host([data-look="3d"]) .screen[data-grid-inverter]:has([data-wire="grid"][data-flow="backward"]) [data-gauge="grid_power"],
+    :host([data-look="3d"]) .screen[data-grid-inverter]:has([data-wire="battery"][data-flow="backward"]) [data-gauge="hybrid_inverter_power"] {
+      --gen-direction-fill:#39f276;
+      --gen-direction-glow:#22ef6b;
+    }
+    .screen[data-grid-inverter] .hud-fill { stroke:var(--gen-direction-fill, url(#deye-3d-hud)); }
+    .screen[data-grid-inverter] .hud-glow { stroke:var(--gen-direction-glow, url(#deye-3d-hud)); }
 
     /* ── Smooth change between themes and looks ─────────────────────────────────────────────── */
     @media (prefers-reduced-motion:no-preference) {
