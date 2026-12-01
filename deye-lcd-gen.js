@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.5";
+  const version = "GEN 3.7.6";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -679,11 +679,13 @@
     });
   }
 
-  function formatPower(w, keepSmallReading = false) {
+  function formatPower(w, keepSmallReading = false, decimalSeparator = ".") {
     if (w === null) return "—";
     const hundredths = Math.round(Math.abs(w) / 10);
-    if (keepSmallReading && w !== 0 && hundredths === 0) return String(w / 1000);
-    return (Math.sign(w) * hundredths / 100).toFixed(2);
+    const text = keepSmallReading && w !== 0 && hundredths === 0
+      ? String(w / 1000)
+      : (Math.sign(w) * hundredths / 100).toFixed(2);
+    return text.replace(".", decimalSeparator);
   }
 
   function gaugePoint(radius, angle) {
@@ -1012,9 +1014,9 @@
         <path class="hud-glow" stroke="url(#deye-3d-hud)" filter="url(#deye-3d-glow)"/>
         <path class="hud-edge"/>
         <path class="hud-fill" stroke="url(#deye-3d-hud)"/>
-        <ellipse class="under3d" cx="0" cy="${isBattery ? 40 : 45}" rx="${isBattery ? 33 : 30}" ry="${isBattery ? 24 : 18}" fill="url(#deye-3d-under)"/>
+        ${gridInverter ? "" : `<ellipse class="under3d" cx="0" cy="${isBattery ? 40 : 45}" rx="${isBattery ? 33 : 30}" ry="${isBattery ? 24 : 18}" fill="url(#deye-3d-under)"/>
         <ellipse class="under3d" cx="-46" cy="42" rx="12" ry="10" fill="url(#deye-3d-under)"/>
-        <ellipse class="under3d" cx="47" cy="42" rx="17" ry="10" fill="url(#deye-3d-under)"/>
+        <ellipse class="under3d" cx="47" cy="42" rx="17" ry="10" fill="url(#deye-3d-under)"/>`}
       </g>
       <circle class="technika-only" r="36.65" fill="url(#deye-technika-face)" stroke="#f8f9e7" stroke-width=".55" stroke-opacity=".569" clip-path="url(#deye-technika-face-cut)" aria-hidden="true"/>
       <path class="technika-only" d="${track}" fill="none" stroke="#3e423e" stroke-width="9" stroke-linecap="round" aria-hidden="true"/>
@@ -1040,7 +1042,7 @@
       <text class="scale" x="-46" y="46" text-anchor="middle">0</text>
       <text class="scale" x="47" y="46" text-anchor="middle" data-scale="">${defaultModel.toFixed(1)}</text>
       <text class="value" x="0" y="46">—</text>
-      <text class="unit" x="0" y="57">KW</text>
+      <text class="unit" x="0" y="57" ${gridInverter ? textAttributes(pair("kW", "кВт")) : ""}>${gridInverter ? "кВт" : "KW"}</text>
     </g>`;
   }
 
@@ -1068,10 +1070,11 @@
     return `<g class="wire" data-wire="${name}" data-flow="off"${hidden ? " hidden" : ""}>
       ${gridInverter ? `<path class="gen-wire-outline" d="${path}" aria-hidden="true"/>` : ""}
       <path class="wire-track" d="${path}"/>
-      ${arrows}
+      ${gridInverter ? "" : arrows}
       <circle class="classic-only dot forward" r="2.8"><animateMotion dur="2s" path="${path}" repeatCount="indefinite"/></circle>
       <circle class="classic-only dot backward" r="2.8"><animateMotion dur="2s" path="${path}" repeatCount="indefinite" calcMode="linear" keyTimes="0;1" keyPoints="1;0"/></circle>
       <g class="technika-only flow-layer" aria-hidden="true"></g>
+      ${gridInverter ? arrows : ""}
       ${name === "grid" ? `<g class="grid-outage" role="img" aria-label="Мережу від’єднано">
         <g class="outage-legacy">
           <text x="259" y="77">Off grid</text>
@@ -3061,6 +3064,7 @@
     :host([data-look="3d"]) .screen .status, :host([data-look="3d"]) .screen .status-ring { display:none; }
     /* 0.8.36 · two 3D views: «Сцена» (one picture of the homestead) and «Окремо» (a picture in every gauge). */
     :host([data-look="3d"][data-scene="scene"]) .sep3d, :host([data-look="3d"]:not([data-scene="scene"])) .scene3d { display:none; }
+    :host([data-night]) .gen-scene-flowers { filter:brightness(.38) saturate(.72); }
     .hud-track { fill:none; stroke:rgba(10,20,15,.4); stroke-width:4.6; stroke-linecap:round; }
     .hud-glow { fill:none; stroke-width:9.6; stroke-linecap:round; opacity:.9; }
     .hud-edge { fill:none; stroke:rgba(27,33,32,.5); stroke-width:6.4; stroke-linecap:round; }
@@ -3169,6 +3173,8 @@
     :host([data-grid-off]) .screen[data-gen-2d] .gen-grid-warning { display:inline; }
     .screen[data-gen-2d] .outage-legacy text { display:none; }
     .screen[data-grid-inverter] [data-zero-power], .screen[data-grid-inverter] .value[data-zero-power] + .unit { display:none; }
+    [data-gauge="grid_inverter_power"] .value[data-unavailable],
+    [data-gauge="grid_inverter_power"] .value[data-unavailable] + .unit { display:none; }
     .gen-grid-warning-halo { opacity:.24; }
     :host([data-motion="on"]) .gen-grid-warning-halo { animation:gen-grid-warning-pulse 2s ease-in-out infinite; }
     @keyframes gen-grid-warning-pulse { 0%, 100% { opacity:.16; } 50% { opacity:.45; } }
@@ -3502,6 +3508,9 @@
     :host([data-look="3d"][data-scene="scene"]) .screen[data-grid-inverter] .wire > .wire-track { stroke:#f1ffd0; stroke-width:1.25; }
     :host([data-look="3d"][data-scene="scene"]) .screen[data-grid-inverter] .wire[data-disconnected] > .gen-wire-outline { opacity:.55; }
     :host([data-look="3d"][data-scene="scene"]) .screen[data-grid-inverter] .wire[data-disconnected] > .wire-track { opacity:.44; }
+    :host([data-look="3d"][data-scene="scene"]) .screen[data-grid-inverter] .wire .technika-arrow {
+      fill:#c9ff89; stroke:#243318; stroke-width:1.1; stroke-linejoin:round;
+    }
     :host([data-look="3d"][data-scene="scene"]) .screen[data-grid-inverter] .wire .particle-edge {
       r:2.8px; stroke:#263117; stroke-width:.9;
     }
@@ -6064,6 +6073,7 @@ ${gridStyles}
           </defs>
           <g class="look3d-only scene3d" aria-hidden="true">
             <image class="scene3d-bg" x="0" y="0" width="400" height="268" preserveAspectRatio="xMidYMid slice" data-scene3d/>
+            ${gridInverter ? `<image class="gen-scene-flowers" width="400" height="268"/>` : ""}
             ${poleWires("pole_scene_", sceneGridWires, scenePoint, .7)}
             ${gridInverter ? `<g class="gen-grid-repair">
               <g class="gen-repair-night-light">
@@ -7912,7 +7922,8 @@ ${gridStyles}
       const { value, fill, gloss } = this.gauges[key];
       const magnitude = Math.abs(wattsValue ?? 0);
       const fraction = magnitude < flowThreshold ? 0 : Math.min(magnitude / (this.getGaugeScale(key) * 1000), 1);
-      value.textContent = formatPower(wattsValue, this.gridInverter || keepSmallReading);
+      const decimalSeparator = this.gridInverter ? this.t(".", ",") : ".";
+      value.textContent = formatPower(wattsValue, this.gridInverter || keepSmallReading, decimalSeparator);
       value.toggleAttribute("data-unavailable", wattsValue === null);
       if (this.gridInverter) value.toggleAttribute("data-zero-power", wattsValue === 0);
       const path = fraction === 0 ? "" : arc(0, fraction);
@@ -8277,6 +8288,10 @@ ${gridStyles}
       this.outage3d = outage;
       this.afternoon3d = afternoon;
       this.toggleAttribute("data-night", night);
+      if (scene && this.gridInverter) {
+        const flowers = this.screen.querySelector(".gen-scene-flowers:not([href])");
+        flowers?.setAttribute("href", asset3d("gen-scene-flowers"));
+      }
       for (const image of this.screen.querySelectorAll("[data-obj3d], [data-src3d], [data-scene3d]")) {
         // Only the pictures of the chosen view are requested: the scene, or a picture in every gauge.
         if (this.gridInverter && image.dataset.obj3d === "generator") continue;
@@ -8554,11 +8569,12 @@ ${gridStyles}
       this.setFlow("gen-home", showMicro ? null : homePower, 0);
       this.setFlow("gen-home-left", showMicro ? homePower : null, 0);
       const kw = this.t("kW", "кВт");
+      const decimalSeparator = this.t(".", ",");
       const microPower = powerTotal(microSources, states);
       this.setFlow("gen-micro", microPower);
       if (showMicro) {
         if (!this.genMicroImage.hasAttribute("href")) this.genMicroImage.setAttribute("href", genIconUrl("microinverter"));
-        this.genMicroPower.textContent = microPower === null ? "—" : `${formatPower(microPower, true)} ${kw}`;
+        this.genMicroPower.textContent = microPower === null ? "—" : `${formatPower(microPower, true, decimalSeparator)} ${kw}`;
         this.genMicroPower.toggleAttribute("data-zero-power", microPower === 0);
         this.genMicroPower.removeAttribute("textLength");
         if (this.genMicroPower.getComputedTextLength?.() > 43) this.genMicroPower.setAttribute("textLength", "43");
@@ -8566,7 +8582,7 @@ ${gridStyles}
       const formatter = preferEnglish(this.config) ? englishMeasurementFormat : measurementFormat;
       const homeReading = homePower && Math.abs(homePower) < 5
         ? `${formatter.format(homePower)} ${this.t("W", "Вт")}`
-        : homePower === null ? "—" : `${formatPower(homePower)} ${kw}`;
+        : homePower === null ? "—" : `${formatPower(homePower, false, decimalSeparator)} ${kw}`;
       this.genHomePower.textContent = homeReading;
       this.genHomePower.toggleAttribute("data-zero-power", homePower === 0);
       this.genHomePower.removeAttribute("textLength");
@@ -8583,12 +8599,12 @@ ${gridStyles}
       this.setFlow("gen-makeskyblue", controllerPower);
       if (showMakeSkyBlue) {
         if (!this.makeSkyBlueImage.hasAttribute("href")) this.makeSkyBlueImage.setAttribute("href", genIconUrl("makeskyblue"));
-        this.makeSkyBluePower.textContent = controllerPower === null ? "—" : `${formatPower(controllerPower, true)} ${kw}`;
+        this.makeSkyBluePower.textContent = controllerPower === null ? "—" : `${formatPower(controllerPower, true, decimalSeparator)} ${kw}`;
         this.makeSkyBluePower.toggleAttribute("data-zero-power", controllerPower === 0);
       }
       this.genBatterySoc.textContent = batteryVoltage === null ? percent(charge(batteryCharge))
         : `${(preferEnglish(this.config) ? englishMeasurementFormat : measurementFormat).format(batteryVoltage)} ${this.t("V", "В")}`;
-      this.genBatteryPower.textContent = batteryPower === null ? "—" : `${formatPower(batteryPower, true)} ${kw}`;
+      this.genBatteryPower.textContent = batteryPower === null ? "—" : `${formatPower(batteryPower, true, decimalSeparator)} ${kw}`;
       this.genBatteryPower.toggleAttribute("data-zero-power", batteryPower === 0);
       this.screen.dataset.gridFlow = gridOff || grid === null || Math.abs(grid) < flowThreshold ? "idle" : grid < 0 ? "export" : "import";
       this.updateStatus(states, Object.values(powers));
