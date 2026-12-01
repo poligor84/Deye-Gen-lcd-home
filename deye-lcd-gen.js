@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.7";
+  const version = "GEN 3.7.8";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -546,10 +546,10 @@
     { name: "solar", from: [114, 99], bendX: 133, to: [106, 178] },
     ...wireLayout.slice(1),
     { name: "gen-battery", from: [115, 210], bendX: 148, to: [181, 222] },
-    { name: "gen-battery-left", from: [115, 210], bendX: 131, to: [149, 222], hidden: true },
-    { name: "gen-makeskyblue", from: [213, 222], via: [202, 222], to: [192, 222], hidden: true },
+    { name: "gen-battery-left", from: [115, 210], bendX: 131, to: [156, 222], hidden: true },
+    { name: "gen-makeskyblue", from: [220, 222], via: [209, 222], to: [199, 222], hidden: true },
     { name: "gen-home", from: [181, 129], via: [165, 114], to: [184, 98] },
-    { name: "gen-home-left", from: [181, 129], via: [158, 116], to: [158, 98], hidden: true },
+    { name: "gen-home-left", from: [181, 129], via: [151, 116], to: [151, 98], hidden: true },
     { name: "gen-micro", from: [235, 106], via: [235, 117], to: [224, 126], hidden: true },
   ];
 
@@ -1128,7 +1128,7 @@
   }
 
   function makeSkyBlueMarkup() {
-    return `<g class="gen-makeskyblue" transform="translate(235 222)" role="button" tabindex="0"
+    return `<g class="gen-makeskyblue" transform="translate(242 222)" role="button" tabindex="0"
       aria-haspopup="dialog" aria-label="MakeSkyBlue" data-gen-makeskyblue hidden>
       <title>MakeSkyBlue</title>
       <rect class="hit" x="-23" y="-24" width="46" height="68" rx="5" fill="transparent"/>
@@ -8582,7 +8582,7 @@ ${gridStyles}
       const microSources = [{ id: this.config.micro_power }, { id: this.config.micro_power_2 }];
       const showMicro = microSources.some(source => source.id);
       this.genMicro.toggleAttribute("hidden", !showMicro);
-      this.genHome.setAttribute("transform", `translate(${showMicro ? 173 : 202} 71)`);
+      this.genHome.setAttribute("transform", `translate(${showMicro ? 166 : 202} 71)`);
       this.genHomeLabel.setAttribute("x", showMicro ? "0" : "42");
       this.genHomeLabel.setAttribute("y", showMicro ? "-32" : "0");
       this.genHomeLabel.setAttribute("text-anchor", showMicro ? "middle" : "start");
@@ -8612,7 +8612,7 @@ ${gridStyles}
       if (this.genHomePower.getComputedTextLength?.() > 48) this.genHomePower.setAttribute("textLength", "48");
       const showMakeSkyBlue = Boolean(this.config.makeskyblue_power);
       this.makeSkyBlue.toggleAttribute("hidden", !showMakeSkyBlue);
-      this.genBattery.setAttribute("transform", `translate(${showMakeSkyBlue ? 170 : 202} 222)`);
+      this.genBattery.setAttribute("transform", `translate(${showMakeSkyBlue ? 177 : 202} 222)`);
       this.wires["gen-battery"].toggleAttribute("hidden", showMakeSkyBlue);
       this.wires["gen-battery-left"].toggleAttribute("hidden", !showMakeSkyBlue);
       this.wires["gen-makeskyblue"].toggleAttribute("hidden", !showMakeSkyBlue);
