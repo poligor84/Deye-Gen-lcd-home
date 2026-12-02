@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.9";
+  const version = "GEN 3.7.10";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -705,6 +705,9 @@
   const picture3d = (object, night) => asset3d(seasonal3d.has(object) ? `${object}_${night ? "night" : "day"}_summer` : `${object}_${night ? "night" : "day"}`);
   // 0.8.36 · HUD gauge of the 3D theme: a 240° arc open at the bottom, drawn in code (no picture).
   const bezelStart = 150, bezelSweep = 240;
+  // Along this part of the arc, the horizontal coordinate increases with the fill level.
+  const gaugeAccentStart = gaugePoint(gaugeRadius, bezelStart + .60 * bezelSweep).split(" ")[0];
+  const gaugeAccentEnd = gaugePoint(gaugeRadius, bezelStart + .70 * bezelSweep).split(" ")[0];
   function arc3d(fraction) {
     const end = bezelStart + fraction * bezelSweep;
     return `M${gaugePoint(gaugeRadius, bezelStart)} A${gaugeRadius} ${gaugeRadius} 0 ${fraction * bezelSweep > 180 ? 1 : 0} 1 ${gaugePoint(gaugeRadius, end)}`;
@@ -3565,16 +3568,13 @@
 
     :host([data-look="3d"]) .screen[data-grid-inverter]:has([data-wire="grid"][data-flow="forward"]) [data-gauge="grid_power"],
     :host([data-look="3d"]) .screen[data-grid-inverter]:has([data-wire="battery"][data-flow="forward"]) [data-gauge="hybrid_inverter_power"] {
-      --gen-direction-fill:#ff494c;
-      --gen-direction-glow:#ff3d48;
+      --gen-direction-arc:url(#gen-3d-consumption-arc);
     }
     :host([data-look="3d"]) .screen[data-grid-inverter]:has([data-wire="grid"][data-flow="backward"]) [data-gauge="grid_power"],
     :host([data-look="3d"]) .screen[data-grid-inverter]:has([data-wire="battery"][data-flow="backward"]) [data-gauge="hybrid_inverter_power"] {
-      --gen-direction-fill:#39f276;
-      --gen-direction-glow:#22ef6b;
+      --gen-direction-arc:url(#gen-3d-generation-arc);
     }
-    .screen[data-grid-inverter] .hud-fill { stroke:var(--gen-direction-fill, url(#deye-3d-hud)); }
-    .screen[data-grid-inverter] .hud-glow { stroke:var(--gen-direction-glow, url(#deye-3d-hud)); }
+    .screen[data-grid-inverter] :is(.hud-fill, .hud-glow) { stroke:var(--gen-direction-arc, url(#deye-3d-hud)); }
 
     /* ── Smooth change between themes and looks ─────────────────────────────────────────────── */
     @media (prefers-reduced-motion:no-preference) {
@@ -6098,6 +6098,12 @@ ${gridStyles}
             <linearGradient id="deye-3d-hud" gradientUnits="userSpaceOnUse" x1="-41" y1="0" x2="41" y2="0">
               <stop offset="0" stop-color="#1fff6a"/><stop offset=".5" stop-color="#ffe01a"/><stop offset="1" stop-color="#ff2d2d"/>
             </linearGradient>
+            ${gridInverter ? `<linearGradient id="gen-3d-generation-arc" gradientUnits="userSpaceOnUse" x1="${gaugeAccentStart}" y1="0" x2="${gaugeAccentEnd}" y2="0">
+              <stop offset="0" stop-color="#39f276"/><stop offset=".4" stop-color="#e3ed51"/><stop offset=".65" stop-color="#ff9a49"/><stop offset="1" stop-color="#ff494c"/>
+            </linearGradient>
+            <linearGradient id="gen-3d-consumption-arc" gradientUnits="userSpaceOnUse" x1="${gaugeAccentStart}" y1="0" x2="${gaugeAccentEnd}" y2="0">
+              <stop offset="0" stop-color="#ff494c"/><stop offset=".55" stop-color="#cf65ec"/><stop offset="1" stop-color="#4ca6ff"/>
+            </linearGradient>` : ""}
             <filter id="deye-3d-glow" filterUnits="userSpaceOnUse" x="-70" y="-70" width="140" height="140"><feGaussianBlur stdDeviation="1.5"/></filter>
             <filter id="deye-3d-ring-glow" filterUnits="userSpaceOnUse" x="150" y="90" width="104" height="104"><feGaussianBlur stdDeviation="1.6"/></filter>
             <filter id="deye-3d-soft" filterUnits="userSpaceOnUse" x="-400" y="-400" width="1200" height="1100"><feGaussianBlur stdDeviation="1.1"/></filter>
