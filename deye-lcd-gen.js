@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.11";
+  const version = "GEN 3.7.12";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -667,16 +667,19 @@
     return value === null ? null : (invert ? -value : value);
   }
 
-  function isGridDisconnected(statusEntity, ...voltageEntities) {
-    if (statusEntity?.state === "off") return true;
-    if (statusEntity?.state === "on") return false;
-    // Each configured phase must report below 20 V, allowing for residual voltage.
-    return voltageEntities.length > 0 && voltageEntities.every(entity => {
+  function gridConnectionState(statusEntity, ...voltageEntities) {
+    if (statusEntity?.state === "off") return "off";
+    if (statusEntity?.state === "on") return "on";
+    const phaseVoltages = voltageEntities.map(entity => {
       const unit = entity?.attributes?.unit_of_measurement?.trim().toLowerCase() || "v";
       const factor = { v:1, "в":1, mv:0.001, "мв":0.001, kv:1000, "кв":1000 }[unit];
       const volts = reading(entity);
-      return factor !== undefined && volts !== null && volts * factor < gridOffVoltage;
+      return factor === undefined || volts === null ? null : volts * factor;
     });
+    if (phaseVoltages.some(volts => volts !== null && volts >= gridOffVoltage)) return "on";
+    // Each configured phase must report below 20 V, allowing for residual voltage.
+    if (phaseVoltages.length && phaseVoltages.every(volts => volts !== null && volts < gridOffVoltage)) return "off";
+    return "unknown";
   }
 
   function formatPower(w, keepSmallReading = false, decimalSeparator = ".") {
@@ -3575,6 +3578,13 @@
       --gen-direction-arc:url(#gen-3d-generation-arc);
     }
     .screen[data-grid-inverter] :is(.hud-fill, .hud-glow) { stroke:var(--gen-direction-arc, url(#deye-3d-hud)); }
+
+    .screen[data-grid-connection="on"] { --grid-ring-color:#7dff9c; }
+    .screen[data-grid-connection="off"] { --grid-ring-color:#ff5a4c; }
+    .screen[data-grid-connection="unknown"] { --grid-ring-color:#9aa7a0; }
+    :host .screen[data-grid-inverter][data-grid-connection] :is(.status, .hud-ring, .hud-ring-glow) {
+      stroke:var(--grid-ring-color);
+    }
 
     /* ── Smooth change between themes and looks ─────────────────────────────────────────────── */
     @media (prefers-reduced-motion:no-preference) {
@@ -8401,9 +8411,9 @@ ${gridStyles}
       const states = this.hassData.states;
       const total = (key) => powerTotal(powerSources(this.config, gaugeByKey[key]), states, key === "pv_power");
       const grid = total("grid_power");
-      const gridDisconnected = installedInverters(this.config).every(index => isGridDisconnected(
+      const gridDisconnected = installedInverters(this.config).every(index => gridConnectionState(
         states[this.config[inverterField(index, "grid_connected")]], states[this.config[inverterField(index, "grid_voltage")]],
-      ));
+      ) === "off");
       const batteryRaw = total("battery_power");
       const battery = batteryRaw === null ? null : batteryRaw * (this.config.battery_power_x2 === true ? 2 : 1);
       const load = total("load_power");
@@ -8586,7 +8596,9 @@ ${gridStyles}
       }
       const { grid_connected, grid_voltage, grid_voltage_b, grid_voltage_c } = this.config;
       const phaseVoltages = [grid_voltage, grid_voltage_b, grid_voltage_c].filter(Boolean).map(id => states[id]);
-      const gridOff = isGridDisconnected(states[grid_connected], ...phaseVoltages);
+      const connection = gridConnectionState(states[grid_connected], ...phaseVoltages);
+      this.screen.dataset.gridConnection = connection;
+      const gridOff = connection === "off";
       this.toggleAttribute("data-grid-off", gridOff);
       this.gridOff3d = gridOff;
       this.update3d();
