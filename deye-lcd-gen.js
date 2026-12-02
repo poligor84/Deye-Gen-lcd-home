@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.14";
+  const version = "GEN 3.7.15";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -77,9 +77,8 @@
     window.dispatchEvent(new CustomEvent(frameEvent, { detail:value }));
   };
   // Release check: the card asks GitHub at most every two hours and shares the answer between its copies on the page.
-  const releaseUrl = "https://api.github.com/repos/hrudkaav/deye-lcd-tehnika/releases/latest";
-  const releaseKey = "deye-lcd-tehnika:latest-release";
-  const updateDismissKey = "deye-lcd-tehnika:update-dismissed";
+  const genReleaseRepo = "poligor84/Generate-lcd-home";
+  const technikaReleaseRepo = "hrudkaav/deye-lcd-tehnika";
   const releaseInterval = 2 * 60 * 60 * 1000;
   const versionParts = (text) => String(text ?? "").replace(/^[^\d]*/, "").split(".").map(part => parseInt(part, 10) || 0);
   const newerVersion = (candidate, current) => {
@@ -3237,16 +3236,17 @@
     .bc-core { fill:#ffd36b; }
     .beacon3d { animation:bc-blink 1s steps(1) infinite; }
     @keyframes bc-blink { 0%, 55% { opacity:1; } 56%, 100% { opacity:.15; } }
+    .gen-grid-repair .bc-halo { transform:scale(1.6); }
     :host([data-night]) .gen-grid-repair .bc-halo { transform:scale(2.8); }
-    :host([data-night][data-motion="on"]) .gen-grid-repair .beacon3d { animation:gen-repair-beacon 2.8s ease-in-out infinite; }
+    :host([data-motion="on"]) .gen-grid-repair .beacon3d { animation:gen-repair-beacon 2.8s ease-out infinite; }
     @keyframes gen-repair-beacon {
-      0%, 18%, 36%, 100% { opacity:.38; }
-      9%, 27% { opacity:1; }
+      0%, 11%, 21%, 32%, 100% { opacity:.12; }
+      5%, 26% { opacity:1; }
     }
     :host([data-motion="off"]) .beacon3d { animation:none; }
     @media (prefers-reduced-motion:reduce) {
       .outage-x .ox-pulse { display:none; }
-      .outage-x .ox-core, .beacon3d, :host([data-night][data-motion="on"]) .gen-grid-repair .beacon3d { animation:none; }
+      .outage-x .ox-core, .beacon3d, :host([data-motion="on"]) .gen-grid-repair .beacon3d { animation:none; }
       :host([data-motion="on"]) .gen-grid-warning-halo { animation:none; }
     }
     /* The charge sits outside the arc, top-left of the battery gauge, so it never meets the power number. */
@@ -6313,7 +6313,7 @@ ${gridStyles}
           this.appearanceDialog.querySelector(`[data-frame-toggle="${button.dataset.frameToggle}"]`)?.focus({ preventScroll:true });
         }
         else if (button?.dataset.updateDismiss !== undefined) {
-          try { localStorage.setItem(updateDismissKey, this.latestRelease?.version ?? ""); } catch { /* shown again next time */ }
+          try { localStorage.setItem(`${this.releaseStoragePrefix}:update-dismissed`, this.latestRelease?.version ?? ""); } catch { /* shown again next time */ }
           this.refreshUpdateMark();
           this.renderAppearance();
           this.appearanceDialog.querySelector('[aria-pressed="true"]')?.focus({ preventScroll:true });
@@ -6761,8 +6761,11 @@ ${gridStyles}
       this.saveVisualPreferences();
     }
 
+    get releaseStoragePrefix() { return this.gridInverter ? "deye-lcd-gen" : "deye-lcd-tehnika"; }
+
     checkForUpdate() {
-      if (this.editorPreview || this.gridInverter) return;
+      if (this.editorPreview) return;
+      const releaseKey = `${this.releaseStoragePrefix}:latest-release`;
       let cached = null;
       try { cached = JSON.parse(localStorage.getItem(releaseKey) || "null"); } catch { cached = null; }
       if (cached && Date.now() - cached.at < releaseInterval) {
@@ -6772,13 +6775,16 @@ ${gridStyles}
       }
       if (this.releaseRequest || typeof fetch !== "function") return;
       // Quietly skipped when GitHub cannot be reached; the next attempt comes with the next interval.
-      this.releaseRequest = fetch(releaseUrl, { headers:{ Accept:"application/vnd.github+json" } })
+      const repo = this.gridInverter ? genReleaseRepo : technikaReleaseRepo;
+      this.releaseRequest = fetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers:{ Accept:"application/vnd.github+json" } })
         .then(response => response.ok ? response.json() : null)
         .then(json => {
-          const info = { at:Date.now(), version:json?.tag_name ? String(json.tag_name).replace(/^v/i, "") : null, url:json?.html_url ?? "" };
+          if (!json?.tag_name) return;
+          const info = { at:Date.now(), version:String(json.tag_name).replace(/^v/i, ""), url:json.html_url ?? "" };
           try { localStorage.setItem(releaseKey, JSON.stringify(info)); } catch { /* checked again next time */ }
-          this.latestRelease = info.version ? info : null;
+          this.latestRelease = info;
           this.refreshUpdateMark();
+          if (!this.appearanceDialog.hidden) this.renderAppearance();
         })
         .catch(() => {})
         .finally(() => { this.releaseRequest = null; });
@@ -6786,7 +6792,7 @@ ${gridStyles}
 
     updateAvailable() {
       if (!this.latestRelease?.version || !newerVersion(this.latestRelease.version, currentVersion)) return false;
-      try { return localStorage.getItem(updateDismissKey) !== this.latestRelease.version; } catch { return true; }
+      try { return localStorage.getItem(`${this.releaseStoragePrefix}:update-dismissed`) !== this.latestRelease.version; } catch { return true; }
     }
 
     refreshUpdateMark() {
@@ -6933,7 +6939,7 @@ ${gridStyles}
       const jar = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6" fill="#111"/><path d="M8 6.5h8M8.6 6.5v2.2c-1.5.9-2.3 2.4-2.3 4.3v3.2c0 1.2 1 2.3 2.3 2.3h6.8c1.3 0 2.3-1.1 2.3-2.3V13c0-1.9-.8-3.4-2.3-4.3V6.5" fill="none" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 11.3c.9-1.2 2.9-.6 2.6 1-.2 1.2-1.6 2.1-2.6 2.8-1-.7-2.4-1.6-2.6-2.8-.3-1.6 1.7-2.2 2.6-1z" fill="#ff3b5c"/></svg>';
       this.appearanceDialog.innerHTML = `<h2 id="appearance-title" class="sr-only">${t("Card appearance", "Оформлення картки")}</h2>
         ${latest ? `<div class="ap-update" role="status"><div><b>${t(`Version ${escapeHtml(latest.version)} is out`, `Вийшла версія ${escapeHtml(latest.version)}`)}</b>
-          <p>${t(`You have ${currentVersion}. Update in HACS → Deye · LCD ТЕХНіКА.`, `У вас ${currentVersion}. Оновіть у HACS → Deye · LCD ТЕХНіКА.`)}</p>
+          <p>${t(`You have ${currentVersion}. Update in HACS → ${this.gridInverter ? cardTag : "Deye · LCD ТЕХНіКА"}.`, `У вас ${currentVersion}. Оновіть у HACS → ${this.gridInverter ? cardTag : "Deye · LCD ТЕХНіКА"}.`)}</p>
           ${latest.url ? `<a href="${escapeHtml(latest.url)}" target="_blank" rel="noopener noreferrer">${t("What’s new ↗", "Що нового ↗")}</a>` : ""}</div>
           <button type="button" data-update-dismiss aria-label="${t("Hide until the next version", "Сховати до наступної версії")}" title="${t("Hide until the next version", "Сховати до наступної версії")}">×</button></div>` : ""}
         <div class="ap-tabs" role="tablist" aria-label="${t("Sections", "Розділи")}">
