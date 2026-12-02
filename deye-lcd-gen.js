@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.16";
+  const version = "GEN 3.7.17";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -544,8 +544,8 @@
   const genWireLayout = [
     { name: "solar", from: [114, 99], bendX: 133, to: [106, 178] },
     ...wireLayout.slice(1),
-    { name: "gen-battery", from: [115, 210], bendX: 148, to: [181, 222] },
-    { name: "gen-battery-left", from: [115, 210], bendX: 131, to: [156, 222], hidden: true },
+    { name: "gen-battery", from: [118, 210], bendX: 148, to: [181, 222] },
+    { name: "gen-battery-left", from: [118, 210], bendX: 131, to: [156, 222], hidden: true },
     { name: "gen-makeskyblue", from: [220, 222], via: [209, 222], to: [199, 222], hidden: true },
     { name: "gen-home", from: [181, 129], via: [165, 114], to: [184, 98] },
     { name: "gen-home-left", from: [181, 129], via: [151, 116], to: [151, 98], hidden: true },
@@ -1151,7 +1151,7 @@
       <rect class="hit" x="-24" y="-33" width="48" height="65" rx="5" fill="transparent"/>
       <image x="-24" y="-24" width="48" height="48" aria-hidden="true"/>
       <text class="gen-micro-label" y="-23" ${textAttributes(label)}>Мікроінвертор</text>
-      <text class="gen-micro-power" y="28" lengthAdjust="spacingAndGlyphs" data-gen-micro-power>—</text>
+      <text class="gen-micro-power" y="28" lengthAdjust="spacingAndGlyphs" data-gen-micro-power></text>
     </g>`;
   }
 
@@ -8702,7 +8702,7 @@ ${gridStyles}
       this.setFlow("gen-micro", microPower);
       if (showMicro) {
         if (!this.genMicroImage.hasAttribute("href")) this.genMicroImage.setAttribute("href", genIconUrl("microinverter"));
-        this.genMicroPower.textContent = microPower === null ? "—" : `${formatPower(microPower, false, decimalSeparator)} ${kw}`;
+        this.genMicroPower.textContent = microPower === null ? "" : `${formatPower(microPower, false, decimalSeparator)} ${kw}`;
         this.genMicroPower.toggleAttribute("data-zero-power", microPower === 0);
         this.genMicroPower.removeAttribute("textLength");
         if (this.genMicroPower.getComputedTextLength?.() > 43) this.genMicroPower.setAttribute("textLength", "43");
