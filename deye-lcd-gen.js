@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.13";
+  const version = "GEN 3.7.14";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -1024,8 +1024,8 @@
         <ellipse class="under3d" cx="-46" cy="42" rx="12" ry="10" fill="url(#deye-3d-under)"/>
         <ellipse class="under3d" cx="47" cy="42" rx="17" ry="10" fill="url(#deye-3d-under)"/>`}
       </g>
-      <circle class="technika-only" r="36.65" fill="url(#deye-technika-face)" stroke="#f8f9e7" stroke-width=".55" stroke-opacity=".569" clip-path="url(#deye-technika-face-cut)" aria-hidden="true"/>
-      <path class="technika-only" d="${track}" fill="none" stroke="#3e423e" stroke-width="9" stroke-linecap="round" aria-hidden="true"/>
+      <circle class="technika-only gauge-backdrop" r="36.65" fill="url(#deye-technika-face)" stroke="#f8f9e7" stroke-width=".55" stroke-opacity=".569" clip-path="url(#deye-technika-face-cut)" aria-hidden="true"/>
+      <path class="technika-only gauge-backdrop" d="${track}" fill="none" stroke="#3e423e" stroke-width="9" stroke-linecap="round" aria-hidden="true"/>
       <path class="track" d="${track}"/>
       <path class="fill" fill="none" stroke="url(#deye-lcd-arc)"/>
       <path class="technika-only fill-gloss" fill="none" stroke="url(#deye-technika-gloss)" stroke-width="8.4" stroke-linecap="round" aria-hidden="true"/>
@@ -3203,6 +3203,12 @@
     :host([data-grid-off]) .screen[data-gen-2d] .gen-grid-warning { display:inline; }
     .screen[data-gen-2d] .outage-legacy text { display:none; }
     .screen[data-grid-inverter] [data-zero-power], .screen[data-grid-inverter] .value[data-zero-power] + .unit { display:none; }
+    :is(
+      .screen[data-grid-inverter]:has(> [data-wire="solar"][data-flow="off"]) > [data-gauge="pv_power"],
+      .screen[data-grid-inverter]:has(> [data-wire="grid"][data-flow="off"]) > [data-gauge="grid_power"],
+      .screen[data-grid-inverter]:has(> [data-wire="battery"][data-flow="off"]) > [data-gauge="hybrid_inverter_power"],
+      .screen[data-grid-inverter]:has(> [data-wire="load"][data-flow="off"]) > [data-gauge="grid_inverter_power"]
+    ) :is(.gauge-backdrop, .track, .fill, .fill-gloss, .hud-track, .hud-edge, .hud-glow, .hud-fill, .scale, .value, .unit) { display:none; }
     [data-gauge="grid_inverter_power"] .value[data-unavailable],
     [data-gauge="grid_inverter_power"] .value[data-unavailable] + .unit { display:none; }
     .gen-grid-warning-halo { opacity:.24; }
@@ -3223,6 +3229,7 @@
     :host([data-grid-off]) .gen-grid-repair { display:inline; }
     .gen-repair-night-light { display:none; }
     :host([data-night]) .gen-repair-night-light { display:inline; }
+    .gen-repair-spill { mix-blend-mode:screen; }
     :host([data-night]) .gen-grid-repair [data-grid-repair] { filter:url(#gen-repair-moonlight); }
     .beacon3d { display:none; pointer-events:none; }
     :host([data-grid-off]) .beacon3d { display:inline; }
@@ -3258,7 +3265,8 @@
     :host([data-look="3d"]) .screen[data-status="fault"] .status-text { fill:#ff6a5c; }
     .anim3d { pointer-events:none; }
     .gauge:not([data-active]) .anim3d, :host([data-motion="off"]) :is(.anim3d, .scene3d-anim) { display:none; }
-    .gen-house-smoke { pointer-events:none; opacity:.65; }
+    .gen-house-smoke { pointer-events:none; opacity:.83; }
+    .gen-house-smoke .a3-smoke { fill:#fff; }
     :host(:not([data-look="3d"][data-night][data-heating-evening])) .gen-house-smoke { display:none; }
     .a3-sun { fill:#fff3b0; opacity:.5; animation:a3-pulse 3s ease-in-out infinite; }
     :host([data-night]) .a3-day { display:none; }
@@ -6122,16 +6130,36 @@ ${gridStyles}
             <filter id="deye-3d-ring-glow" filterUnits="userSpaceOnUse" x="150" y="90" width="104" height="104"><feGaussianBlur stdDeviation="1.6"/></filter>
             <filter id="deye-3d-soft" filterUnits="userSpaceOnUse" x="-400" y="-400" width="1200" height="1100"><feGaussianBlur stdDeviation="1.1"/></filter>
             ${gridInverter ? `<filter id="gen-repair-moonlight" color-interpolation-filters="sRGB">
-              <feComponentTransfer><feFuncR type="linear" slope=".62"/><feFuncG type="linear" slope=".69"/><feFuncB type="linear" slope=".84"/></feComponentTransfer>
+              <feComponentTransfer><feFuncR type="linear" slope=".73"/><feFuncG type="linear" slope=".75"/><feFuncB type="linear" slope=".84"/></feComponentTransfer>
             </filter>
-            <linearGradient id="gen-repair-beam" gradientUnits="userSpaceOnUse" x1="324" y1="113" x2="301" y2="123">
-              <stop offset="0" stop-color="#fff4ca" stop-opacity=".58"/>
-              <stop offset="1" stop-color="#ffedb6" stop-opacity="0"/>
+            <linearGradient id="gen-repair-beam" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="27" y2="0">
+              <stop offset="0" stop-color="#fff4ce" stop-opacity=".62"/>
+              <stop offset=".4" stop-color="#ffe7af" stop-opacity=".33"/>
+              <stop offset="1" stop-color="#ffc579" stop-opacity="0"/>
             </linearGradient>
             <radialGradient id="gen-repair-pool">
-              <stop offset="0" stop-color="#ffeba8" stop-opacity=".43"/>
-              <stop offset="1" stop-color="#ffeba8" stop-opacity="0"/>
-            </radialGradient>` : ""}
+              <stop offset="0" stop-color="#ffe2a5" stop-opacity=".19"/>
+              <stop offset="1" stop-color="#ffcb83" stop-opacity="0"/>
+            </radialGradient>
+            <filter id="gen-repair-beam-soft" x="-10%" y="-45%" width="120%" height="190%"><feGaussianBlur stdDeviation=".65"/></filter>
+            <g id="gen-repair-headlight-beam">
+              <ellipse cx="18" rx="12" ry="3" fill="url(#gen-repair-pool)"/>
+              <path d="M0-.4Q12-1.3 27-3.1V3.1Q12 1.3 0 .4Z" fill="url(#gen-repair-beam)" filter="url(#gen-repair-beam-soft)"/>
+            </g>
+            <linearGradient id="gen-repair-worklight-beam" gradientUnits="userSpaceOnUse" x1="337.5" y1="88.5" x2="315.4" y2="81.8">
+              <stop offset="0" stop-color="#fff4d6" stop-opacity=".34"/>
+              <stop offset=".6" stop-color="#ffe2a8" stop-opacity=".18"/>
+              <stop offset="1" stop-color="#ffd697" stop-opacity=".03"/>
+            </linearGradient>
+            <radialGradient id="gen-repair-worklight">
+              <stop offset="0" stop-color="#fff1c5" stop-opacity=".56"/>
+              <stop offset=".55" stop-color="#ffd697" stop-opacity=".29"/>
+              <stop offset="1" stop-color="#ffc478" stop-opacity="0"/>
+            </radialGradient>
+            <clipPath id="gen-repair-left-pole">
+              <path d="M313.6 83.5L315.9 83.5 317.9 109.6 311.7 109.6Z"/>
+              <path d="M308.1 82L320.3 79.6 320.3 81.9 308.5 85Z"/>
+            </clipPath>` : ""}
             ${["green", "yellow", "red"].map(tone => `<filter id="deye-alarm-${tone}" x="-60%" y="-60%" width="220%" height="220%">
               <feMorphology in="SourceAlpha" operator="dilate" radius=".9" result="near"/>
               <feMorphology in="SourceAlpha" operator="dilate" radius="2" result="wide"/>
@@ -6153,16 +6181,29 @@ ${gridStyles}
             ${gridInverter ? `<image class="gen-scene-flowers" width="400" height="268"/>` : ""}
             ${poleWires("pole_scene_", sceneGridWires, scenePoint, .7)}
             ${gridInverter ? `<g class="gen-grid-repair">
-              <g class="gen-repair-night-light">
-                <ellipse cx="308" cy="120" rx="13" ry="4" fill="url(#gen-repair-pool)" transform="rotate(-17 308 120)"/>
-                <path d="M320.5 111.2L296 117L299 123Z M326 112.5L302 123L309 126Z" fill="url(#gen-repair-beam)" filter="url(#deye-3d-soft)"/>
+              <g class="gen-repair-night-light gen-repair-spill">
+                <path d="M337.5 88.5L315.4 77.8L314.2 85.4Z" fill="url(#gen-repair-worklight-beam)" filter="url(#deye-3d-soft)"/>
+                <ellipse class="gen-repair-pole-light" cx="315.7" cy="82.7" rx="7" ry="10" fill="url(#gen-repair-worklight)" clip-path="url(#gen-repair-left-pole)"/>
               </g>
               <image x="313" y="75" width="42" height="43" data-grid-repair/>
-              <g class="gen-repair-night-light" fill="#fff7d9">
-                <ellipse cx="320.5" cy="111.2" rx="1.6" ry="1.2" filter="url(#deye-3d-soft)"/>
-                <ellipse cx="326" cy="112.5" rx="1.8" ry="1.3" filter="url(#deye-3d-soft)"/>
-                <ellipse cx="320.5" cy="111.2" rx=".72" ry=".46"/>
-                <ellipse cx="326" cy="112.5" rx=".85" ry=".52"/>
+              <g class="gen-repair-night-light gen-repair-spill">
+                <use href="#gen-repair-headlight-beam" transform="translate(320.5 110.7) rotate(163)"/>
+                <use href="#gen-repair-headlight-beam" transform="translate(325.9 111.3) rotate(147)"/>
+              </g>
+              <g class="gen-repair-night-light" fill="#fff1ce">
+                <g transform="translate(320.5 110.7)">
+                  <ellipse rx="1.7" ry="1.25" filter="url(#deye-3d-soft)"/>
+                  <ellipse rx=".68" ry=".48"/>
+                </g>
+                <g transform="translate(325.9 111.3)">
+                  <ellipse rx="1.9" ry="1.35" filter="url(#deye-3d-soft)"/>
+                  <ellipse rx=".85" ry=".56"/>
+                </g>
+                <g transform="translate(338.1 88.7) rotate(17)">
+                  <rect x="-.85" y="-.53" width="1.7" height="1.06" rx=".27" fill="#5e574b"/>
+                  <ellipse cx="-.65" rx="1.3" ry=".83" filter="url(#deye-3d-soft)"/>
+                  <ellipse cx="-.65" rx=".45" ry=".31"/>
+                </g>
               </g>
               ${beacon3d([330, 100], 1)}
             </g>` : `<g class="scene3d-anim">${smoke3d(...scenePoint(1328, 668).map(n => n.toFixed(1)), false)}</g>
