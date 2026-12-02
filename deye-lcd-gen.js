@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.10";
+  const version = "GEN 3.7.11";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -3528,9 +3528,9 @@
       fill:none; stroke-dasharray:2.3 2.35; stroke-linecap:round;
     }
     :host([data-look="3d"][data-scene="scene"]) .screen[data-grid-inverter] .gen-wire-outline {
-      display:inline; stroke:#243318; stroke-width:2.8; opacity:.87;
+      display:inline; stroke:#243318; stroke-width:1.8; opacity:.87;
     }
-    :host([data-look="3d"][data-scene="scene"]) .screen[data-grid-inverter] .wire > .wire-track { stroke:#f1ffd0; stroke-width:1.25; }
+    :host([data-look="3d"][data-scene="scene"]) .screen[data-grid-inverter] .wire > .wire-track { stroke:#f1ffd0; stroke-width:.8; }
     :host([data-look="3d"][data-scene="scene"]) .screen[data-grid-inverter] .wire[data-disconnected] > .gen-wire-outline { opacity:.55; }
     :host([data-look="3d"][data-scene="scene"]) .screen[data-grid-inverter] .wire[data-disconnected] > .wire-track { opacity:.44; }
     :host([data-look="3d"][data-scene="scene"]) .screen[data-grid-inverter] .wire .technika-arrow { display:none; }
@@ -7986,7 +7986,7 @@ ${gridStyles}
       const magnitude = Math.abs(wattsValue ?? 0);
       const fraction = magnitude < flowThreshold ? 0 : Math.min(magnitude / (this.getGaugeScale(key) * 1000), 1);
       const decimalSeparator = this.gridInverter ? this.t(".", ",") : ".";
-      value.textContent = formatPower(wattsValue, this.gridInverter || keepSmallReading, decimalSeparator);
+      value.textContent = formatPower(wattsValue, !this.gridInverter && keepSmallReading, decimalSeparator);
       value.toggleAttribute("data-unavailable", wattsValue === null);
       if (this.gridInverter) value.toggleAttribute("data-zero-power", wattsValue === 0);
       const path = fraction === 0 ? "" : arc(0, fraction);
@@ -8637,15 +8637,12 @@ ${gridStyles}
       this.setFlow("gen-micro", microPower);
       if (showMicro) {
         if (!this.genMicroImage.hasAttribute("href")) this.genMicroImage.setAttribute("href", genIconUrl("microinverter"));
-        this.genMicroPower.textContent = microPower === null ? "—" : `${formatPower(microPower, true, decimalSeparator)} ${kw}`;
+        this.genMicroPower.textContent = microPower === null ? "—" : `${formatPower(microPower, false, decimalSeparator)} ${kw}`;
         this.genMicroPower.toggleAttribute("data-zero-power", microPower === 0);
         this.genMicroPower.removeAttribute("textLength");
         if (this.genMicroPower.getComputedTextLength?.() > 43) this.genMicroPower.setAttribute("textLength", "43");
       }
-      const formatter = preferEnglish(this.config) ? englishMeasurementFormat : measurementFormat;
-      const homeReading = homePower && Math.abs(homePower) < 5
-        ? `${formatter.format(homePower)} ${this.t("W", "Вт")}`
-        : homePower === null ? "—" : `${formatPower(homePower, false, decimalSeparator)} ${kw}`;
+      const homeReading = homePower === null ? "—" : `${formatPower(homePower, false, decimalSeparator)} ${kw}`;
       this.genHomePower.textContent = homeReading;
       this.genHomePower.toggleAttribute("data-zero-power", homePower === 0);
       this.genHomePower.removeAttribute("textLength");
@@ -8662,12 +8659,12 @@ ${gridStyles}
       this.setFlow("gen-makeskyblue", controllerPower);
       if (showMakeSkyBlue) {
         if (!this.makeSkyBlueImage.hasAttribute("href")) this.makeSkyBlueImage.setAttribute("href", genIconUrl("makeskyblue"));
-        this.makeSkyBluePower.textContent = controllerPower === null ? "—" : `${formatPower(controllerPower, true, decimalSeparator)} ${kw}`;
+        this.makeSkyBluePower.textContent = controllerPower === null ? "—" : `${formatPower(controllerPower, false, decimalSeparator)} ${kw}`;
         this.makeSkyBluePower.toggleAttribute("data-zero-power", controllerPower === 0);
       }
       this.genBatterySoc.textContent = batteryVoltage === null ? percent(charge(batteryCharge))
-        : `${(preferEnglish(this.config) ? englishMeasurementFormat : measurementFormat).format(batteryVoltage)} ${this.t("V", "В")}`;
-      this.genBatteryPower.textContent = batteryPower === null ? "—" : `${formatPower(batteryPower, true, decimalSeparator)} ${kw}`;
+        : `${batteryVoltage.toFixed(2).replace(".", decimalSeparator)} ${this.t("V", "В")}`;
+      this.genBatteryPower.textContent = batteryPower === null ? "—" : `${formatPower(batteryPower, false, decimalSeparator)} ${kw}`;
       this.genBatteryPower.toggleAttribute("data-zero-power", batteryPower === 0);
       this.screen.dataset.gridFlow = gridOff || grid === null || Math.abs(grid) < flowThreshold ? "idle" : grid < 0 ? "export" : "import";
       this.updateStatus(states, Object.values(powers));
