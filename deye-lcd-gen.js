@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.12";
+  const version = "GEN 3.7.13";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -1161,6 +1161,7 @@
     return `<g class="gen-home" transform="translate(202 71)" data-gen-home>
       ${gen2dIcon("house", 78.648, -39.324)}
       <image class="gen-icon-fallback" x="-39.324" y="-39.324" width="78.648" height="78.648" href="${picture3d("house", false)}" data-gen-picture="house" aria-hidden="true"/>
+      <g class="gen-house-smoke scene3d-anim" aria-hidden="true">${smoke3d(14, -28, false)}</g>
       <text class="gen-home-label" x="42" y="0" ${textAttributes(label)}>Будинок</text>
       <text class="gen-home-power" x="34" y="40" text-anchor="end" lengthAdjust="spacingAndGlyphs" data-gen-home-power>—</text>
     </g>`;
@@ -2245,6 +2246,7 @@
     .dot { fill:#43bd47; }
     .wire .forward,.wire .backward { visibility:hidden; }
     .wire[data-flow="forward"] .forward,.wire[data-flow="backward"] .backward { visibility:visible; }
+    .screen[data-grid-inverter] .wire[data-flow="off"]:not([data-disconnected]) { display:none; }
     .grid-outage { display:none; color:#c32536; }
     .grid-outage text { fill:currentColor; font-size:11px; font-weight:650; text-anchor:middle; }
     .wire[data-disconnected] .grid-outage { display:inline; }
@@ -3256,6 +3258,8 @@
     :host([data-look="3d"]) .screen[data-status="fault"] .status-text { fill:#ff6a5c; }
     .anim3d { pointer-events:none; }
     .gauge:not([data-active]) .anim3d, :host([data-motion="off"]) :is(.anim3d, .scene3d-anim) { display:none; }
+    .gen-house-smoke { pointer-events:none; opacity:.65; }
+    :host(:not([data-look="3d"][data-night][data-heating-evening])) .gen-house-smoke { display:none; }
     .a3-sun { fill:#fff3b0; opacity:.5; animation:a3-pulse 3s ease-in-out infinite; }
     :host([data-night]) .a3-day { display:none; }
     .a3-glint { fill:#fff; opacity:.4; animation:a3-glint 4.5s ease-in-out infinite; }
@@ -6937,6 +6941,8 @@ ${gridStyles}
       this.weekday.setAttribute("lang", this.t("en", "uk"));
       if (this.gridInverter) {
         const afternoon = Number(parts.hour) >= 13;
+        const month = Number(parts.month);
+        this.toggleAttribute("data-heating-evening", afternoon && (month >= 11 || month <= 2));
         if (this.clockAfternoon !== afternoon) {
           this.clockAfternoon = afternoon;
           this.update3d();
