@@ -2,6 +2,35 @@
 
 Картка `deye-lcd-gen` для Home Assistant показує потоки потужності між сонячними панелями, мережею, будинком і двома інверторами. Можна додати акумулятор із показом напруги або заряду, контролер MakeSkyBlue та мікроінвертор. У меню оформлення доступні **GEN 2D** з об’ємними іконками й **GEN 3D** зі сценами за часом доби.
 
+## GEN Wide
+
+Експериментальна повноширинна картка для окремої вкладки **Panel** у Home Assistant. Панелі й мережа розташовані по краях, будинок і стан інвертора в центрі, а інвертори, АКБ і MakeSkyBlue нижче. Денний і нічний фон адаптовано зі сцен GEN. При відключенні мережі з’являються автовишка й червоний хрестик. За доступної ширини менш ніж **650 пікселів** картка автоматично переходить до компактного вигляду.
+
+| GEN Wide · День | GEN Wide · Ніч і відключення |
+| --- | --- |
+| ![Широка денна панель GEN з активними потоками](docs/images/gen-wide-day.webp) | ![Широка нічна панель GEN із димком і ремонтною бригадою](docs/images/gen-wide-night.webp) |
+
+### Встановлення GEN Wide для тесту
+
+1. Завантажте файли з гілки [gen-wide](https://github.com/poligor84/Generate-lcd-home/tree/gen-wide). Скопіюйте `deye-lcd-gen.js` і всі `2d-gen-*.webp` та `3d-*.webp` в одну папку `/config/www/gen-wide/`. У цій папці перейменуйте JS на `deye-lcd-gen-wide.js`.
+2. У Home Assistant додайте `/local/gen-wide/deye-lcd-gen-wide.js` до ресурсів дашборду як **JavaScript Module** і перезавантажте сторінку. Можна залишити ресурс компактної картки, встановлений через HACS.
+3. Створіть нову вкладку з типом **Panel** і додайте до неї одну картку **GEN Wide**. Для YAML скористайтеся прикладом нижче або скопіюйте конфігурацію своєї картки GEN і змініть її `type` на `custom:deye-lcd-gen-wide`.
+
+```yaml
+views:
+  - title: GEN Wide
+    path: gen-wide
+    type: panel
+    cards:
+      - type: custom:deye-lcd-gen-wide
+        pv_power: sensor.solar_power
+        grid_power: sensor.grid_power
+        hybrid_inverter_power: sensor.hybrid_output_power
+        grid_inverter_power: sensor.grid_inverter_output_power
+```
+
+Підставте власні ID сутностей. Акумулятор, контролер, мікроінвертор і мережеві сенсори налаштовуються тими самими полями, що й у звичайній картці GEN. [Документація Home Assistant](https://www.home-assistant.io/dashboards/panel/)
+
 ## Вигляд картки у v3.7.17
 
 На скриншотах використано тестові покази. [Реліз v3.7.17](https://github.com/poligor84/Generate-lcd-home/releases/tag/v3.7.17)

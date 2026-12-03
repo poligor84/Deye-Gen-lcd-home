@@ -7,10 +7,12 @@
  */
 (() => {
   const cardTag = "deye-lcd-gen";
+  const wideCardTag = "deye-lcd-gen-wide";
+  const wideResource = new URL(import.meta.url).pathname.endsWith(`/${wideCardTag}.js`);
   // Older installs used «custom:deye-lcd-8k»; that type keeps working as an alias.
   const legacyCardTag = "deye-lcd-8k";
   const classicCardTag = "deye-lcd-tehnika-original";
-  if (customElements.get(cardTag)) return;
+  if (customElements.get(wideResource ? wideCardTag : cardTag)) return;
 
   const version = "GEN 3.7.17";
   const currentVersion = version.replace(/^[^\d]*/, "");
@@ -499,7 +501,12 @@
     { key: "hybrid_inverter_power", label: "Гібридний інвертор", english: "Hybrid inverter", icon: "hybrid", x: 70, y: 204 },
     { key: "grid_inverter_power", label: "Мережевий інвертор", english: "Grid-tied inverter", icon: "grid-inverter", x: 333, y: 204 },
   ];
-  const genEditorTag = "deye-lcd-gen-card-editor";
+  const genEditorTag = `${wideResource ? wideCardTag : cardTag}-card-editor`;
+  const wideGaugePositions = [[133, 133], [665, 133], [133, 333], [665, 333]];
+  const wideGaugeLayout = gridInverterLayout.map((item, index) => {
+    const [x, y] = wideGaugePositions[index];
+    return { ...item, x, y, zoom:1.68 };
+  });
   const homePowerSources = config => Array.isArray(config?.home_power_sources) ? config.home_power_sources : [];
   const genScaleKey = key => key.replace(/_power$/, "_max_kw");
   const gaugeByKey = Object.fromEntries(gaugeLayout.map(gauge => [gauge.key, gauge]));
@@ -550,6 +557,19 @@
     { name: "gen-home", from: [181, 129], via: [165, 114], to: [184, 98] },
     { name: "gen-home-left", from: [181, 129], via: [151, 116], to: [151, 98], hidden: true },
     { name: "gen-micro", from: [235, 106], via: [235, 117], to: [224, 126], hidden: true },
+  ];
+
+  const wideWireLayout = [
+    { name:"solar", from:[197, 143], bendX:223, to:[192, 321] },
+    { name:"grid", from:[602, 147], bendX:579, to:[429, 254], outagePoint:[579, 203] },
+    { name:"battery", from:[371, 265], bendX:265, to:[192, 331] },
+    { name:"load", from:[429, 276], bendX:555, to:[604, 331] },
+    { name:"gen-battery", from:[192, 345], bendX:233, to:[358, 367] },
+    { name:"gen-battery-left", from:[192, 345], bendX:233, to:[300, 367], hidden:true },
+    { name:"gen-makeskyblue", from:[457, 367], via:[414, 367], to:[374, 367], hidden:true },
+    { name:"gen-home", from:[400, 225], via:[400, 219], to:[400, 210] },
+    { name:"gen-home-left", from:[400, 225], via:[400, 219], to:[400, 210], hidden:true },
+    { name:"gen-micro", from:[496, 181], via:[469, 217], to:[424, 236], hidden:true },
   ];
 
   const batterySocField = { key: "soc", label: "Заряд АКБ", unit: "%" };
@@ -1000,10 +1020,10 @@
     return `<image class="gen-2d-icon" x="${-size / 2}" y="${y}" width="${size}" height="${size}" data-gen-2d-icon="${icon}" aria-hidden="true"/>`;
   }
 
-  function gauge({ key, label, english, icon, x, y }, gridInverter = false) {
+  function gauge({ key, label, english, icon, x, y, zoom }, gridInverter = false) {
     const isBattery = key === "battery_power";
     const track = arc(0, 1);
-    return `<g class="gauge" data-gauge="${key}" transform="translate(${x} ${y})" role="button" tabindex="0" aria-label="${label}" ${textAttributes(pair(english, label), "label")} ${gridInverter ? 'aria-haspopup="dialog"' : 'aria-controls="details-screen"'}>
+    return `<g class="gauge" data-gauge="${key}" transform="translate(${x} ${y})${zoom ? ` scale(${zoom})` : ""}" role="button" tabindex="0" aria-label="${label}" ${textAttributes(pair(english, label), "label")} ${gridInverter ? 'aria-haspopup="dialog"' : 'aria-controls="details-screen"'}>
       <title ${textAttributes(pair(english, label))}>${label}</title>
       <rect class="hit" fill-opacity="0" x="-54" y="-47" width="108" height="107" rx="4"/>
       <g class="look3d-only" aria-hidden="true">
@@ -1043,7 +1063,7 @@
         <text class="soc-side" x="43" y="-33" data-soc-right="">—</text>
       </g><text class="soc single-battery" x="0" y="-10" data-soc="">—</text>
       <g class="bat-time" data-bat-time hidden aria-hidden="true"><g class="bat-clock"><circle r="3.4"/><path d="M0 -1.9V0L1.4 .9"/></g><text x="5.2" y="3.2" data-bat-time-text=""></text></g>` : ""}
-      ${icon === "hybrid" || icon === "grid-inverter" ? `<text class="inverter-label" x="0" y="-48" text-anchor="middle" ${textAttributes(pair(english, label))}>${label}</text>` : ""}
+      ${zoom || icon === "hybrid" || icon === "grid-inverter" ? `<text class="inverter-label" x="0" y="-48" text-anchor="middle" ${textAttributes(pair(english, label))}>${label}</text>` : ""}
       <text class="scale" x="-46" y="46" text-anchor="middle">0</text>
       <text class="scale" x="47" y="46" text-anchor="middle" data-scale="">${defaultModel.toFixed(1)}</text>
       <text class="value" x="0" y="46">—</text>
@@ -1083,7 +1103,7 @@
     </g>`;
   }
 
-  function wire({ name, from, bendX, via, to, hidden = false }, gridInverter) {
+  function wire({ name, from, bendX, via, to, outagePoint, hidden = false }, gridInverter) {
     const path = via
       ? `M${from.join(" ")}L${via.join(" ")}L${to.join(" ")}`
       : `M${from.join(" ")}H${bendX}V${to[1]}H${to[0]}`;
@@ -1102,7 +1122,7 @@
       <circle class="classic-only dot backward" r="2.8"><animateMotion dur="2s" path="${path}" repeatCount="indefinite" calcMode="linear" keyTimes="0;1" keyPoints="1;0"/></circle>
       <g class="technika-only flow-layer" aria-hidden="true"></g>
       ${gridInverter ? arrows + sceneFlowArrows(via ? [from, via, to] : [from, [bendX, from[1]], [bendX, to[1]], to]) : ""}
-      ${name === "grid" ? `<g class="grid-outage" role="img" aria-label="Мережу від’єднано">
+      ${name === "grid" ? `<g class="grid-outage" role="img" aria-label="Мережу від’єднано"${outagePoint ? ` transform="translate(${outagePoint[0] - 259} ${outagePoint[1] - 108.5})"` : ""}>
         <g class="outage-legacy">
           <text x="259" y="77">Off grid</text>
           <path d="M254 102h10v13h-10z" fill="${screenWhite}"/>
@@ -6060,6 +6080,52 @@ ${gridStyles}
     delete layer.dataset.level;
   }
 
+  const wideStyles = `
+    :host(.gen-wide-landscape) { --gen-wide-ground:#101e2b; }
+    :host(.gen-wide-landscape) ha-card {
+      padding:0; border:1px solid #364958; border-radius:16px; background:var(--gen-wide-ground);
+    }
+    :host(.gen-wide-landscape) .screen {
+      background:var(--gen-wide-ground); max-height:calc(100svh - var(--header-height, 56px));
+    }
+    .wide-landscape { opacity:.96; }
+    .screen[data-gen-wide] :is(.obj3d, .gen-icon-fallback, .gen-micro image, .gen-makeskyblue image) {
+      filter:drop-shadow(0 4px 6px #05111890);
+    }
+    :host(.gen-wide-landscape) .screen[data-gen-wide] :is(.top, .card-name) { fill:#edf5fd; }
+    :host(.gen-wide-landscape) .screen[data-gen-wide] :is(.inverter-label, .gen-home-label, .gen-micro-label, .gen-battery-label, .gen-makeskyblue-label) {
+      fill:#deeaf4; font-weight:650; font-size:10px; letter-spacing:.28px;
+      paint-order:stroke; stroke:#0c1a27; stroke-width:1px;
+    }
+    :host([data-look="3d"]) .screen[data-gen-wide] .gauge .value {
+      fill:var(--wide-accent, #dceaf4); font-size:21px; font-weight:750;
+    }
+    :host([data-look="3d"]) .screen[data-gen-wide] .gauge .unit { fill:#dbe8f4; font-size:9px; transform:translateY(4px); }
+    .screen[data-gen-wide] .gauge :is(.scale, .hud-track, .hud-glow, .hud-edge, .hud-fill, .a3-sun) { display:none; }
+    /* The landscape already includes the sun or moon. Keep only the panel and its stand from this tile. */
+    .screen[data-gen-wide] [data-obj3d="sun"] { clip-path:polygon(25% 0, 100% 0, 100% 100%, 0 100%, 0 29%, 25% 29%); }
+    .screen[data-gen-wide] :is([data-gauge="hybrid_inverter_power"], [data-gauge="grid_inverter_power"]) .inverter-label { transform:translateY(4px); }
+    .screen[data-gen-wide] [data-gauge="pv_power"] { --wide-accent:#ffce7e; }
+    .screen[data-gen-wide] [data-gauge="grid_power"] { --wide-accent:#8bd4ff; }
+    .screen[data-gen-wide] [data-gauge="hybrid_inverter_power"] { --wide-accent:#96efba; }
+    .screen[data-gen-wide] [data-gauge="grid_inverter_power"] { --wide-accent:#9ce2ee; }
+    :host(.gen-wide-landscape) .screen[data-gen-wide] :is(.gen-home-power, .gen-micro-power, .gen-battery-power, .gen-makeskyblue-power) {
+      fill:#c7e9ff; font-size:13px; font-weight:750; paint-order:stroke; stroke:#0c1a27; stroke-width:1.8px;
+    }
+    :host(.gen-wide-landscape) .screen[data-gen-wide] .wire > .wire-track {
+      stroke:#a6d3ec; stroke-width:1; stroke-dasharray:3 4; stroke-linecap:round; opacity:.82;
+    }
+    :host(.gen-wide-landscape) .screen[data-gen-wide] [data-wire="solar"] > .wire-track { stroke:#ffd283; }
+    :host(.gen-wide-landscape) .screen[data-gen-wide] [data-disconnected] > .wire-track { opacity:.36; }
+    :host(.gen-wide-landscape) .screen[data-gen-wide] :is(.technika-arrow, .classic-only.arrow) { display:none; }
+    :host(.gen-wide-landscape) .screen[data-gen-wide] .gen-scene-arrows { display:inline; fill:#d9efff; stroke:#193043; stroke-width:1; }
+    :host([data-motion="on"]) .screen[data-gen-wide] .beacon3d { animation:gen-repair-beacon 2.8s ease-out infinite; }
+    @media (prefers-reduced-motion: reduce) {
+      :host([data-motion="on"]) .screen[data-gen-wide] .beacon3d { animation:none; }
+    }
+    :host([data-motion="off"]) .screen[data-gen-wide] .flow-layer { display:none; }
+  `;
+
   class DeyeLcd extends HTMLElement {
     static getStubConfig() {
       return {
@@ -6076,19 +6142,25 @@ ${gridStyles}
 
     static getConfigForm(config) { return configForm(config); }
 
-    constructor(layout = gaugeLayout) {
+    constructor(layout = gaugeLayout, wide = false) {
       super();
-      const gridInverter = layout === gridInverterLayout;
-      const wires = gridInverter ? genWireLayout : wireLayout;
+      const gridInverter = wide || layout === gridInverterLayout;
+      const wires = wide ? wideWireLayout : gridInverter ? genWireLayout : wireLayout;
       this.gridInverter = gridInverter;
+      this.wide = wide;
       const centerLabel = gridInverter ? pair("GEN · Inverter status", "GEN · Стан інвертора") : pair("About Deye LCD", "Про картку Deye LCD");
       this.deviceColorScheme = window.matchMedia?.("(prefers-color-scheme: dark)");
       this.onDeviceColorSchemeChange = () => this.updateAppearance();
       this.attachShadow({ mode: "open" });
       cqPolyfill(this, this.shadowRoot);
-      this.shadowRoot.innerHTML = `<style>${cqCss(styles)}</style><ha-card>
-        <svg class="screen" data-status="missing" ${gridInverter ? "data-grid-inverter" : ""} viewBox="0 0 400 268" aria-label="Головний екран Deye">
+      this.shadowRoot.innerHTML = `<style>${cqCss(styles)}${wide ? wideStyles : ""}</style><ha-card>
+        <svg class="screen" data-status="missing" ${gridInverter ? "data-grid-inverter" : ""} ${wide ? "data-gen-wide" : ""} viewBox="0 0 ${wide ? "800 460" : "400 268"}" aria-label="Головний екран Deye">
           <defs>
+            ${wide ? `<linearGradient id="gen-wide-shade" x2="0" y2="1">
+              <stop offset="0" stop-color="#102033" stop-opacity=".46"/>
+              <stop offset=".46" stop-color="#102033" stop-opacity=".18"/>
+              <stop offset="1" stop-color="#0d1c29" stop-opacity=".62"/>
+            </linearGradient>` : ""}
             <linearGradient id="deye-lcd-arc" gradientUnits="userSpaceOnUse" x1="-43" y1="12" x2="37" y2="20">
               <stop offset="0" stop-color="#3adb36"/><stop offset=".24" stop-color="#26a73b"/>
               <stop offset=".48" stop-color="#6e9133"/><stop offset=".66" stop-color="#a89131"/>
@@ -6176,6 +6248,11 @@ ${gridStyles}
             <filter id="deye-alarm-blur" x="-50%" y="-80%" width="200%" height="260%"><feGaussianBlur stdDeviation="5"/></filter>
             <radialGradient id="deye-3d-under"><stop offset="0" stop-color="#000" stop-opacity=".48"/><stop offset=".55" stop-color="#000" stop-opacity=".3"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
           </defs>
+          ${wide ? `<g aria-hidden="true">
+            <rect width="800" height="460" fill="#131f2c"/>
+            <image class="wide-landscape" width="800" height="460" preserveAspectRatio="xMidYMid slice"/>
+            <rect width="800" height="460" fill="url(#gen-wide-shade)"/>
+          </g>` : ""}
           <g class="look3d-only scene3d" aria-hidden="true">
             <image class="scene3d-bg" x="0" y="0" width="400" height="268" preserveAspectRatio="xMidYMid slice" data-scene3d/>
             ${gridInverter ? `<image class="gen-scene-flowers" width="400" height="268"/>` : ""}
@@ -6210,7 +6287,7 @@ ${gridStyles}
               ${beacon3d(scenePoint(1257, 390), .95)}
               ${alarm3d(scenePoint(1272, 830), 46, 13, scenePoint(1283, 680), 3)}`}
           </g>
-          <g transform="translate(25 24)" class="appearance-trigger" role="button" tabindex="0" aria-haspopup="dialog" aria-expanded="false" aria-controls="appearance-dialog" ${textAttributes(pair("Card appearance", "Оформлення картки"), "label")} aria-label="Оформлення картки" data-open-appearance>
+          <g transform="translate(${wide ? "31 31" : "25 24"})" class="appearance-trigger" role="button" tabindex="0" aria-haspopup="dialog" aria-expanded="false" aria-controls="appearance-dialog" ${textAttributes(pair("Card appearance", "Оформлення картки"), "label")} aria-label="Оформлення картки" data-open-appearance>
             <title ${textAttributes(pair("Card appearance", "Оформлення картки"))}>Оформлення картки</title>
             <rect class="hit" x="-22" y="-22" width="44" height="44" rx="6" fill="transparent"/>
             <g class="classic-only" aria-hidden="true">
@@ -6227,11 +6304,11 @@ ${gridStyles}
                ${gridInverter ? '<text class="gen-brand" y="3.5">GEN</text>' : `<path class="t-letter-light" d="M-5.3-5H5.3M0-5V6.6" fill="none" stroke-width="2.8" stroke-linecap="square"/>`}
             </g>
           </g>
-          <g data-clock-tap="">
+          <g data-clock-tap=""${wide ? ' transform="translate(207 12)"' : ""}>
             <rect x="96" y="4" width="194" height="31" fill="transparent"/>
             <text class="top" x="193" y="25" text-anchor="middle" data-clock="">--/--/---- --:--:--</text>
           </g>
-          <text class="top" x="${gridInverter ? 370 : 340}" y="25" text-anchor="end" data-weekday=""></text>
+          <text class="top" x="${wide ? 769 : gridInverter ? 370 : 340}" y="${wide ? 37 : 25}" text-anchor="end" data-weekday=""></text>
           <g transform="translate(373 24)" fill="#171b1b" role="button" tabindex="0" aria-label="Налаштування інвертора" ${textAttributes(pair("Inverter settings", "Налаштування інвертора"), "label")} data-gear="">
             <title ${textAttributes(pair("Inverter settings", "Налаштування інвертора"))}>Налаштування інвертора</title>
             <rect class="hit" x="-22" y="-22" width="44" height="44" rx="6" fill-opacity="0"/>
@@ -6239,6 +6316,7 @@ ${gridStyles}
             <g class="technika-only" aria-hidden="true">${technikaGear(false)}${technikaGear(true)}</g>
           </g>
           ${wires.map(layout => wire(layout, gridInverter)).join("")}
+          ${wide ? '<g transform="translate(198 111)">' : ""}
           <circle class="status" cx="202" cy="142" r="25" fill="${screenWhite}"/>
           <circle class="technika-only status-ring" cx="202" cy="142" r="21.75" fill="none" stroke="#719482" stroke-width=".7" aria-hidden="true"/>
           <g class="look3d-only ring3d" aria-hidden="true">
@@ -6252,11 +6330,12 @@ ${gridStyles}
             <title ${textAttributes(centerLabel)}>${centerLabel.uk}</title>
             <circle class="hit" cx="202" cy="142" r="28" fill="transparent"/>
           </g>
+          ${wide ? "</g>" : ""}
           ${layout.map(item => gauge(item, gridInverter)).join("")}
           ${gridInverter ? genHomeMarkup() + genMicroMarkup() + genBatteryMarkup() + makeSkyBlueMarkup() : ""}
           ${generatorMarkup()}
           ${microMarkup()}
-          <text class="card-name" x="202" y="42" text-anchor="middle" data-card-name></text>
+          <text class="card-name" x="${wide ? 400 : 202}" y="${wide ? 58 : 42}" text-anchor="middle" data-card-name></text>
         </svg>
         <div class="bp" data-bp hidden>
           <div class="bp-dialog" data-bp-dialog role="dialog" hidden></div>
@@ -6732,7 +6811,7 @@ ${gridStyles}
     loadVisualPreferences() {
       // The key no longer depends on the bound entities, so editing bindings keeps the chosen look.
       const user = this.hassData?.user?.id ?? "";
-      const key = this.visualKey(["v2", location.pathname, this.config?.lcd_ui_key ?? "", user, ...(this.gridInverter ? ["gen"] : [])]);
+      const key = this.visualKey(["v2", location.pathname, this.config?.lcd_ui_key ?? "", user, ...(this.gridInverter ? [wideResource ? "gen-wide" : "gen"] : [])]);
       if (this.visualStorageKey === key) return;
       this.visualStorageKey = key;
       this.visualPreferences = {};
@@ -6764,7 +6843,7 @@ ${gridStyles}
     get releaseStoragePrefix() { return this.gridInverter ? "deye-lcd-gen" : "deye-lcd-tehnika"; }
 
     checkForUpdate() {
-      if (this.editorPreview) return;
+      if (this.editorPreview || wideResource) return;
       const releaseKey = `${this.releaseStoragePrefix}:latest-release`;
       let cached = null;
       try { cached = JSON.parse(localStorage.getItem(releaseKey) || "null"); } catch { cached = null; }
@@ -6914,11 +6993,11 @@ ${gridStyles}
         body = rows ? `<div class="ap-grid">${rows}</div>`
           : `<p class="ap-note">${t("КЛАСіК keeps the original Deye flow lines. Motion settings are in ТЕХНіКА and 3D.", "КЛАСіК зберігає оригінальні лінії потоків Deye. Налаштування руху — у ТЕХНіКА та 3D.")}</p>`;
       } else body = `<div class="ap-grid">
-          ${row("theme", t("Theme", "Тема"), button("lcd_theme", "classic", "КЛАСіК") + button("lcd_theme", "technika", this.gridInverter ? "GEN 2D" : "ТЕХНіКА") + button("lcd_theme", "3d", this.gridInverter ? "GEN 3D" : "3D"))}
+          ${this.wide ? "" : row("theme", t("Theme", "Тема"), button("lcd_theme", "classic", "КЛАСіК") + button("lcd_theme", "technika", this.gridInverter ? "GEN 2D" : "ТЕХНіКА") + button("lcd_theme", "3d", this.gridInverter ? "GEN 3D" : "3D"))}
           ${config.lcd_theme === "3d" && this.missing3dFiles ? `<p class="ap-note" role="status">${this.gridInverter
             ? t("A 3D image failed to load.", "Не вдалося завантажити 3D-зображення.") + (typeof this.missing3dFiles === "string" ? ` <b>${escapeHtml(this.missing3dFiles)}</b>` : "") + " " + t("Unzip deye-lcd-gen.zip from the release and copy the JS and WebP files into the same folder. Then reload the page.", "Розпакуйте deye-lcd-gen.zip із релізу й покладіть JS і WebP-файли в одну папку. Потім перезавантажте сторінку.")
             : t("3D pictures were not found next to the card. Update the card in HACS and reload the page.", "Не знайдено 3D-зображення поруч із карткою. Оновіть картку в HACS і перезавантажте сторінку.")}</p>` : ""}
-          ${show3d ? row("scene3d", t("3D view", "Режим 3D"), button("lcd_scene3d", "scene", t("Scene", "Сцена")) + button("lcd_scene3d", "separate", t("Separate", "Окремо"))) : ""}
+          ${show3d && !this.wide ? row("scene3d", t("3D view", "Режим 3D"), button("lcd_scene3d", "scene", t("Scene", "Сцена")) + button("lcd_scene3d", "separate", t("Separate", "Окремо"))) : ""}
           <span class="ap-label" id="ap-mode">${t("Look", "Вигляд")}</span>
           <div class="ap-seg ap-look" role="group" aria-labelledby="ap-mode">
             ${button("lcd_appearance", "auto", `<span class="ap-auto">${icon.auto}<span>${t("Auto", "Авто")}</span></span>${dots}`, ` aria-label="${t("Auto", "Авто")} · ${sourceName}" title="${sourceName}"`)}
@@ -8072,6 +8151,7 @@ ${gridStyles}
     syncFlowEngine() {
       const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
       const active = this.isConnected && this.dataset.theme === "technika" && !reduce && this.wires
+        && (!this.wide || this.dataset.motion !== "off")
         && Object.values(this.wires).some(wire => wire?.dataset.flow !== "off");
       if (active && !this.flowFrame) {
         this.flowLast = performance.now();
@@ -8414,6 +8494,7 @@ ${gridStyles}
       this.outage3d = outage;
       this.afternoon3d = afternoon;
       this.toggleAttribute("data-night", night);
+      if (this.wide) this.screen.querySelector(".wide-landscape").setAttribute("href", asset3d(`gen-wide-${night ? "night" : "day"}`));
       if (scene && this.gridInverter) {
         const flowers = this.screen.querySelector(".gen-scene-flowers:not([href])");
         flowers?.setAttribute("href", asset3d("gen-scene-flowers"));
@@ -8547,8 +8628,8 @@ ${gridStyles}
   }
 
   class DeyeLcdGridInverter extends DeyeLcd {
-    constructor() {
-      super(gridInverterLayout);
+    constructor(wide = false) {
+      super(wide ? wideGaugeLayout : gridInverterLayout, wide);
       this.gridRepairImage = this.screen.querySelector("[data-grid-repair]");
       const battery = this.shadowRoot.querySelector("[data-gen-battery]");
       this.genPictures = this.screen.querySelectorAll("[data-gen-picture]");
@@ -8565,6 +8646,13 @@ ${gridStyles}
       this.makeSkyBlue = this.screen.querySelector("[data-gen-makeskyblue]");
       this.makeSkyBlueImage = this.makeSkyBlue.querySelector("image");
       this.makeSkyBluePower = this.makeSkyBlue.querySelector("[data-gen-makeskyblue-power]");
+      if (wide) {
+        this.genMicro.setAttribute("transform", "translate(529 155) scale(1.5)");
+        this.makeSkyBlue.setAttribute("transform", "translate(490 367) scale(1.45)");
+        this.genHomePower.setAttribute("x", "0");
+        this.genHomePower.setAttribute("text-anchor", "middle");
+        this.genHomePower.setAttribute("y", "35");
+      }
       onActivate(this.makeSkyBlue, () => this.showEntity(this.config?.makeskyblue_power));
       onActivate(battery, () => this.showEntity(this.config?.battery_power || this.config?.battery_soc));
     }
@@ -8687,10 +8775,11 @@ ${gridStyles}
       const microSources = [{ id: this.config.micro_power }, { id: this.config.micro_power_2 }];
       const showMicro = microSources.some(source => source.id);
       this.genMicro.toggleAttribute("hidden", !showMicro);
-      this.genHome.setAttribute("transform", `translate(${showMicro ? 166 : 202} 71)`);
-      this.genHomeLabel.setAttribute("x", showMicro ? "0" : "42");
-      this.genHomeLabel.setAttribute("y", showMicro ? "-32" : "0");
-      this.genHomeLabel.setAttribute("text-anchor", showMicro ? "middle" : "start");
+      const centeredLabel = this.wide || showMicro;
+      this.genHome.setAttribute("transform", this.wide ? "translate(400 139) scale(1.88)" : `translate(${showMicro ? 166 : 202} 71)`);
+      this.genHomeLabel.setAttribute("x", centeredLabel ? "0" : "42");
+      this.genHomeLabel.setAttribute("y", centeredLabel ? "-32" : "0");
+      this.genHomeLabel.setAttribute("text-anchor", centeredLabel ? "middle" : "start");
       this.wires["gen-home"].toggleAttribute("hidden", showMicro);
       this.wires["gen-home-left"].toggleAttribute("hidden", !showMicro);
       this.wires["gen-micro"].toggleAttribute("hidden", !showMicro);
@@ -8705,16 +8794,20 @@ ${gridStyles}
         this.genMicroPower.textContent = microPower === null ? "" : `${formatPower(microPower, false, decimalSeparator)} ${kw}`;
         this.genMicroPower.toggleAttribute("data-zero-power", microPower === 0);
         this.genMicroPower.removeAttribute("textLength");
-        if (this.genMicroPower.getComputedTextLength?.() > 43) this.genMicroPower.setAttribute("textLength", "43");
+        const limit = this.wide ? 62 : 43;
+        if (this.genMicroPower.getComputedTextLength?.() > limit) this.genMicroPower.setAttribute("textLength", limit);
       }
       const homeReading = homePower === null ? "—" : `${formatPower(homePower, false, decimalSeparator)} ${kw}`;
       this.genHomePower.textContent = homeReading;
       this.genHomePower.toggleAttribute("data-zero-power", homePower === 0);
       this.genHomePower.removeAttribute("textLength");
-      if (this.genHomePower.getComputedTextLength?.() > 48) this.genHomePower.setAttribute("textLength", "48");
+      const homeLimit = this.wide ? 60 : 48;
+      if (this.genHomePower.getComputedTextLength?.() > homeLimit) this.genHomePower.setAttribute("textLength", homeLimit);
       const showMakeSkyBlue = Boolean(this.config.makeskyblue_power);
       this.makeSkyBlue.toggleAttribute("hidden", !showMakeSkyBlue);
-      this.genBattery.setAttribute("transform", `translate(${showMakeSkyBlue ? 177 : 202} 222)`);
+      this.genBattery.setAttribute("transform", this.wide
+        ? `translate(${showMakeSkyBlue ? 335 : 392} 367) scale(1.45)`
+        : `translate(${showMakeSkyBlue ? 177 : 202} 222)`);
       this.wires["gen-battery"].toggleAttribute("hidden", showMakeSkyBlue);
       this.wires["gen-battery-left"].toggleAttribute("hidden", !showMakeSkyBlue);
       this.wires["gen-makeskyblue"].toggleAttribute("hidden", !showMakeSkyBlue);
@@ -8735,6 +8828,63 @@ ${gridStyles}
       this.updateStatus(states, Object.values(powers));
       this.cardName.textContent = typeof this.config.name === "string" ? this.config.name : "";
       if (this.clockZone !== this.hassData?.config?.time_zone) this.updateClock();
+    }
+  }
+
+  class GenWideLandscape extends DeyeLcdGridInverter {
+    constructor() { super(true); }
+
+    connectedCallback() {
+      this.classList.add("gen-wide-landscape");
+      super.connectedCallback();
+    }
+
+    visualConfig() {
+      return { ...super.visualConfig(), lcd_theme:"3d", lcd_scene3d:"separate" };
+    }
+  }
+
+  class GenWidePanel extends HTMLElement {
+    static getConfigElement() { return DeyeLcdGridInverter.getConfigElement(); }
+    static getStubConfig() { return DeyeLcdGridInverter.getStubConfig(); }
+
+    constructor() {
+      super();
+      this.attachShadow({ mode:"open" });
+      this.shadowRoot.innerHTML = '<style>:host { display:block; min-width:0; }</style><div></div>';
+      this.mount = this.shadowRoot.lastElementChild;
+      this.resizeObserver = new ResizeObserver(([entry]) => this.renderCard(entry.contentRect.width));
+    }
+
+    connectedCallback() {
+      this.renderCard(this.clientWidth);
+      this.resizeObserver.observe(this);
+    }
+
+    disconnectedCallback() { this.resizeObserver.disconnect(); }
+
+    setConfig(config) {
+      this.config = config;
+      if (this.card) this.card.setConfig(config);
+      else if (this.isConnected) this.renderCard(this.clientWidth);
+    }
+
+    set hass(hass) {
+      this.hassData = hass;
+      if (this.card) this.card.hass = hass;
+    }
+
+    getCardSize() { return this.card?.getCardSize() ?? 5; }
+
+    renderCard(width) {
+      if (!this.config || width === 0) return;
+      const tag = width < 650 ? `${wideCardTag}-compact` : `${wideCardTag}-landscape`;
+      if (this.card?.localName === tag) return;
+      const card = document.createElement(tag);
+      card.setConfig(this.config);
+      if (this.hassData) card.hass = this.hassData;
+      this.card = card;
+      this.mount.replaceChildren(card);
     }
   }
 
@@ -8845,6 +8995,21 @@ ${gridStyles}
   const supportQrSize = 37;
   const supportQrPath = "M4 4h7v1h-7zM12 4h1v1h-1zM17 4h1v1h-1zM19 4h2v1h-2zM26 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h1v1h-1zM15 5h2v1h-2zM23 5h2v1h-2zM26 5h1v1h-1zM32 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h2v1h-2zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h5v1h-5zM26 6h1v1h-1zM28 6h3v1h-3zM32 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h3v1h-3zM16 7h1v1h-1zM18 7h3v1h-3zM22 7h2v1h-2zM26 7h1v1h-1zM28 7h3v1h-3zM32 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM13 8h2v1h-2zM16 8h2v1h-2zM20 8h1v1h-1zM22 8h1v1h-1zM24 8h1v1h-1zM26 8h1v1h-1zM28 8h3v1h-3zM32 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h3v1h-3zM17 9h1v1h-1zM20 9h1v1h-1zM22 9h2v1h-2zM26 9h1v1h-1zM32 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h7v1h-7zM14 11h2v1h-2zM18 11h2v1h-2zM21 11h3v1h-3zM4 12h2v1h-2zM8 12h3v1h-3zM14 12h1v1h-1zM16 12h1v1h-1zM20 12h3v1h-3zM24 12h1v1h-1zM27 12h1v1h-1zM29 12h4v1h-4zM4 13h1v1h-1zM7 13h1v1h-1zM9 13h1v1h-1zM11 13h1v1h-1zM17 13h2v1h-2zM20 13h3v1h-3zM26 13h1v1h-1zM28 13h5v1h-5zM6 14h1v1h-1zM10 14h2v1h-2zM13 14h2v1h-2zM18 14h3v1h-3zM22 14h1v1h-1zM27 14h1v1h-1zM32 14h1v1h-1zM5 15h2v1h-2zM8 15h1v1h-1zM12 15h2v1h-2zM16 15h1v1h-1zM19 15h1v1h-1zM21 15h5v1h-5zM29 15h1v1h-1zM31 15h2v1h-2zM5 16h3v1h-3zM10 16h3v1h-3zM15 16h1v1h-1zM17 16h2v1h-2zM20 16h2v1h-2zM24 16h2v1h-2zM31 16h1v1h-1zM4 17h1v1h-1zM6 17h1v1h-1zM11 17h4v1h-4zM16 17h1v1h-1zM18 17h1v1h-1zM20 17h3v1h-3zM26 17h7v1h-7zM6 18h6v1h-6zM15 18h5v1h-5zM24 18h1v1h-1zM27 18h4v1h-4zM32 18h1v1h-1zM4 19h1v1h-1zM7 19h3v1h-3zM11 19h1v1h-1zM13 19h1v1h-1zM15 19h1v1h-1zM17 19h1v1h-1zM21 19h1v1h-1zM26 19h1v1h-1zM28 19h1v1h-1zM31 19h2v1h-2zM4 20h2v1h-2zM7 20h1v1h-1zM9 20h3v1h-3zM14 20h1v1h-1zM16 20h2v1h-2zM21 20h1v1h-1zM23 20h3v1h-3zM31 20h1v1h-1zM4 21h1v1h-1zM6 21h2v1h-2zM9 21h1v1h-1zM13 21h2v1h-2zM17 21h2v1h-2zM20 21h1v1h-1zM22 21h1v1h-1zM26 21h4v1h-4zM31 21h2v1h-2zM6 22h2v1h-2zM10 22h3v1h-3zM14 22h1v1h-1zM19 22h1v1h-1zM21 22h1v1h-1zM30 22h1v1h-1zM32 22h1v1h-1zM6 23h4v1h-4zM13 23h2v1h-2zM16 23h1v1h-1zM18 23h1v1h-1zM21 23h3v1h-3zM31 23h2v1h-2zM4 24h2v1h-2zM8 24h6v1h-6zM15 24h1v1h-1zM17 24h2v1h-2zM20 24h2v1h-2zM23 24h7v1h-7zM32 24h1v1h-1zM12 25h1v1h-1zM16 25h1v1h-1zM20 25h1v1h-1zM23 25h2v1h-2zM28 25h1v1h-1zM32 25h1v1h-1zM4 26h7v1h-7zM13 26h1v1h-1zM15 26h6v1h-6zM23 26h2v1h-2zM26 26h1v1h-1zM28 26h3v1h-3zM32 26h1v1h-1zM4 27h1v1h-1zM10 27h1v1h-1zM12 27h1v1h-1zM15 27h1v1h-1zM17 27h1v1h-1zM19 27h1v1h-1zM21 27h1v1h-1zM23 27h2v1h-2zM28 27h1v1h-1zM4 28h1v1h-1zM6 28h3v1h-3zM10 28h1v1h-1zM12 28h2v1h-2zM16 28h2v1h-2zM20 28h10v1h-10zM31 28h1v1h-1zM4 29h1v1h-1zM6 29h3v1h-3zM10 29h1v1h-1zM14 29h1v1h-1zM17 29h2v1h-2zM20 29h3v1h-3zM25 29h1v1h-1zM32 29h1v1h-1zM4 30h1v1h-1zM6 30h3v1h-3zM10 30h1v1h-1zM14 30h1v1h-1zM19 30h1v1h-1zM22 30h4v1h-4zM29 30h4v1h-4zM4 31h1v1h-1zM10 31h1v1h-1zM12 31h1v1h-1zM16 31h1v1h-1zM18 31h5v1h-5zM24 31h1v1h-1zM28 31h2v1h-2zM31 31h2v1h-2zM4 32h7v1h-7zM12 32h4v1h-4zM17 32h6v1h-6zM24 32h1v1h-1zM26 32h1v1h-1zM28 32h1v1h-1zM31 32h1v1h-1z";
 
+  window.customCards = window.customCards || [];
+  if (wideResource) {
+    customElements.define(genEditorTag, GenCardEditor);
+    customElements.define(`${wideCardTag}-compact`, class extends DeyeLcdGridInverter {});
+    customElements.define(`${wideCardTag}-landscape`, GenWideLandscape);
+    customElements.define(wideCardTag, GenWidePanel);
+    window.customCards.push({
+      type: wideCardTag,
+      name: "GEN Wide",
+      preview: true,
+      documentationURL: "https://github.com/poligor84/Generate-lcd-home/tree/gen-wide#gen-wide",
+      description: "Повноширинна панель потоків енергії для Home Assistant.",
+    });
+    return;
+  }
   customElements.define(editorTag, DeyeLcdEditor);
   customElements.define(genEditorTag, GenCardEditor);
   customElements.define(cardTag, DeyeLcdGridInverter);
@@ -8852,7 +9017,6 @@ ${gridStyles}
     if (!customElements.get(alias)) customElements.define(alias, class extends DeyeLcdGridInverter {});
   }
   if (!customElements.get(classicCardTag)) customElements.define(classicCardTag, DeyeLcd);
-  window.customCards = window.customCards || [];
   console.info(`%c GEN %c ${version} `, "color:#f5f9e6;background:#485b32;font-weight:700", "color:#485b32;background:#e7ebdf");
   window.customCards.push({
     type: cardTag,
