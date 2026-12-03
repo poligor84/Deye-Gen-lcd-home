@@ -6,17 +6,12 @@
  * Adapted for two inverters, GEN 3D scenes and a central battery display.
  */
 (() => {
-  const cardTag = "deye-lcd-gen";
   const wideCardTag = "deye-lcd-gen-wide";
-  const moduleUrl = new URL(import.meta.url);
-  const wideResource = moduleUrl.pathname.endsWith(`/${wideCardTag}.js`) || moduleUrl.searchParams.get("variant") === "wide";
-  // Older installs used «custom:deye-lcd-8k»; that type keeps working as an alias.
-  const legacyCardTag = "deye-lcd-8k";
-  const classicCardTag = "deye-lcd-tehnika-original";
-  if (customElements.get(wideResource ? wideCardTag : cardTag)) return;
+  if (customElements.get(wideCardTag)) return;
 
-  const version = "GEN 3.7.17";
-  const currentVersion = version.replace(/^[^\d]*/, "");
+  const classicCardTag = "deye-lcd-tehnika-original";
+  const currentVersion = "0.1.0";
+  const version = `GEN Wide ${currentVersion}`;
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
   const themes = [
@@ -80,8 +75,6 @@
     window.dispatchEvent(new CustomEvent(frameEvent, { detail:value }));
   };
   // Release check: the card asks GitHub at most every two hours and shares the answer between its copies on the page.
-  const genReleaseRepo = "poligor84/Generate-lcd-home";
-  const technikaReleaseRepo = "hrudkaav/deye-lcd-tehnika";
   const releaseInterval = 2 * 60 * 60 * 1000;
   const versionParts = (text) => String(text ?? "").replace(/^[^\d]*/, "").split(".").map(part => parseInt(part, 10) || 0);
   const newerVersion = (candidate, current) => {
@@ -496,13 +489,12 @@
     { key: "battery_power", source: "battery", label: "Батарея", english: "Battery", icon: "battery", x: 70, y: 204, invert: "invert_battery" },
     { key: "load_power", source: "load", label: "Навантаження", english: "Load", icon: "house", x: 333, y: 204 },
   ];
-  const gridInverterTag = "deye-lcd-grid-inverter";
   const gridInverterLayout = [
     ...gaugeLayout.slice(0, 2),
     { key: "hybrid_inverter_power", label: "Гібридний інвертор", english: "Hybrid inverter", icon: "hybrid", x: 70, y: 204 },
     { key: "grid_inverter_power", label: "Мережевий інвертор", english: "Grid-tied inverter", icon: "grid-inverter", x: 333, y: 204 },
   ];
-  const genEditorTag = `${wideResource ? wideCardTag : cardTag}-card-editor`;
+  const genEditorTag = `${wideCardTag}-card-editor`;
   const wideGaugePositions = [[105, 154], [665, 133], [133, 333], [320, 126]];
   const wideGaugeLayout = gridInverterLayout.map((item, index) => {
     const [x, y] = wideGaugePositions[index];
@@ -719,10 +711,9 @@
    * 0.8.35 · the pictures lie next to the card file (3d-*.webp in the same folder, no subfolders): they are assets
    * of the GitHub release, and the Marketplace (HACS) downloads every asset of the release into the card's folder.
    * Nothing is loaded from the internet. */
-  const assetBase = (() => { try { return new URL("./", import.meta.url).href; } catch { return "/hacsfiles/deye-lcd-gen/"; } })();
-  const assetVersion = wideResource ? "gen-wide-preview-1" : currentVersion;
-  const asset3d = (name) => `${assetBase}3d-${name}.webp?v=${encodeURIComponent(assetVersion)}`;
-  const genIconUrl = (name) => `${assetBase}2d-gen-${name}.webp?v=${encodeURIComponent(assetVersion)}`;
+  const assetBase = new URL("./", import.meta.url).href;
+  const asset3d = (name) => `${assetBase}3d-${name}.webp?v=${encodeURIComponent(currentVersion)}`;
+  const genIconUrl = (name) => `${assetBase}2d-gen-${name}.webp?v=${encodeURIComponent(currentVersion)}`;
   const object3d = { solar:"sun", grid:"grid", battery:"battery", house:"house", hybrid:"gen-hybrid", "grid-inverter":"gen-grid-inverter", generator:"generator" };
   const seasonal3d = new Set(["sun", "grid", "house"]);
   const picture3d = (object, night) => asset3d(seasonal3d.has(object) ? `${object}_${night ? "night" : "day"}_summer` : `${object}_${night ? "night" : "day"}`);
@@ -6901,7 +6892,7 @@ ${gridStyles}
     loadVisualPreferences() {
       // The key no longer depends on the bound entities, so editing bindings keeps the chosen look.
       const user = this.hassData?.user?.id ?? "";
-      const key = this.visualKey(["v2", location.pathname, this.config?.lcd_ui_key ?? "", user, ...(this.gridInverter ? [wideResource ? "gen-wide" : "gen"] : [])]);
+      const key = this.visualKey(["v2", location.pathname, this.config?.lcd_ui_key ?? "", user, ...(this.gridInverter ? ["gen-wide"] : [])]);
       if (this.visualStorageKey === key) return;
       this.visualStorageKey = key;
       this.visualPreferences = {};
@@ -6930,34 +6921,9 @@ ${gridStyles}
       this.saveVisualPreferences();
     }
 
-    get releaseStoragePrefix() { return this.gridInverter ? "deye-lcd-gen" : "deye-lcd-tehnika"; }
+    get releaseStoragePrefix() { return wideCardTag; }
 
-    checkForUpdate() {
-      if (this.editorPreview || wideResource) return;
-      const releaseKey = `${this.releaseStoragePrefix}:latest-release`;
-      let cached = null;
-      try { cached = JSON.parse(localStorage.getItem(releaseKey) || "null"); } catch { cached = null; }
-      if (cached && Date.now() - cached.at < releaseInterval) {
-        this.latestRelease = cached.version ? cached : null;
-        this.refreshUpdateMark();
-        return;
-      }
-      if (this.releaseRequest || typeof fetch !== "function") return;
-      // Quietly skipped when GitHub cannot be reached; the next attempt comes with the next interval.
-      const repo = this.gridInverter ? genReleaseRepo : technikaReleaseRepo;
-      this.releaseRequest = fetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers:{ Accept:"application/vnd.github+json" } })
-        .then(response => response.ok ? response.json() : null)
-        .then(json => {
-          if (!json?.tag_name) return;
-          const info = { at:Date.now(), version:String(json.tag_name).replace(/^v/i, ""), url:json.html_url ?? "" };
-          try { localStorage.setItem(releaseKey, JSON.stringify(info)); } catch { /* checked again next time */ }
-          this.latestRelease = info;
-          this.refreshUpdateMark();
-          if (!this.appearanceDialog.hidden) this.renderAppearance();
-        })
-        .catch(() => {})
-        .finally(() => { this.releaseRequest = null; });
-    }
+    checkForUpdate() {}
 
     updateAvailable() {
       if (!this.latestRelease?.version || !newerVersion(this.latestRelease.version, currentVersion)) return false;
@@ -7108,7 +7074,7 @@ ${gridStyles}
       const jar = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6" fill="#111"/><path d="M8 6.5h8M8.6 6.5v2.2c-1.5.9-2.3 2.4-2.3 4.3v3.2c0 1.2 1 2.3 2.3 2.3h6.8c1.3 0 2.3-1.1 2.3-2.3V13c0-1.9-.8-3.4-2.3-4.3V6.5" fill="none" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 11.3c.9-1.2 2.9-.6 2.6 1-.2 1.2-1.6 2.1-2.6 2.8-1-.7-2.4-1.6-2.6-2.8-.3-1.6 1.7-2.2 2.6-1z" fill="#ff3b5c"/></svg>';
       this.appearanceDialog.innerHTML = `<h2 id="appearance-title" class="sr-only">${t("Card appearance", "Оформлення картки")}</h2>
         ${latest ? `<div class="ap-update" role="status"><div><b>${t(`Version ${escapeHtml(latest.version)} is out`, `Вийшла версія ${escapeHtml(latest.version)}`)}</b>
-          <p>${t(`You have ${currentVersion}. Update in HACS → ${this.gridInverter ? cardTag : "Deye · LCD ТЕХНіКА"}.`, `У вас ${currentVersion}. Оновіть у HACS → ${this.gridInverter ? cardTag : "Deye · LCD ТЕХНіКА"}.`)}</p>
+          <p>${t(`You have ${currentVersion}. Update GEN Wide from GitHub.`, `У вас ${currentVersion}. Оновіть GEN Wide з GitHub.`)}</p>
           ${latest.url ? `<a href="${escapeHtml(latest.url)}" target="_blank" rel="noopener noreferrer">${t("What’s new ↗", "Що нового ↗")}</a>` : ""}</div>
           <button type="button" data-update-dismiss aria-label="${t("Hide until the next version", "Сховати до наступної версії")}" title="${t("Hide until the next version", "Сховати до наступної версії")}">×</button></div>` : ""}
         <div class="ap-tabs" role="tablist" aria-label="${t("Sections", "Розділи")}">
@@ -9099,39 +9065,15 @@ ${gridStyles}
   const supportQrPath = "M4 4h7v1h-7zM12 4h1v1h-1zM17 4h1v1h-1zM19 4h2v1h-2zM26 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h1v1h-1zM15 5h2v1h-2zM23 5h2v1h-2zM26 5h1v1h-1zM32 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h2v1h-2zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h5v1h-5zM26 6h1v1h-1zM28 6h3v1h-3zM32 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h3v1h-3zM16 7h1v1h-1zM18 7h3v1h-3zM22 7h2v1h-2zM26 7h1v1h-1zM28 7h3v1h-3zM32 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM13 8h2v1h-2zM16 8h2v1h-2zM20 8h1v1h-1zM22 8h1v1h-1zM24 8h1v1h-1zM26 8h1v1h-1zM28 8h3v1h-3zM32 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h3v1h-3zM17 9h1v1h-1zM20 9h1v1h-1zM22 9h2v1h-2zM26 9h1v1h-1zM32 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h7v1h-7zM14 11h2v1h-2zM18 11h2v1h-2zM21 11h3v1h-3zM4 12h2v1h-2zM8 12h3v1h-3zM14 12h1v1h-1zM16 12h1v1h-1zM20 12h3v1h-3zM24 12h1v1h-1zM27 12h1v1h-1zM29 12h4v1h-4zM4 13h1v1h-1zM7 13h1v1h-1zM9 13h1v1h-1zM11 13h1v1h-1zM17 13h2v1h-2zM20 13h3v1h-3zM26 13h1v1h-1zM28 13h5v1h-5zM6 14h1v1h-1zM10 14h2v1h-2zM13 14h2v1h-2zM18 14h3v1h-3zM22 14h1v1h-1zM27 14h1v1h-1zM32 14h1v1h-1zM5 15h2v1h-2zM8 15h1v1h-1zM12 15h2v1h-2zM16 15h1v1h-1zM19 15h1v1h-1zM21 15h5v1h-5zM29 15h1v1h-1zM31 15h2v1h-2zM5 16h3v1h-3zM10 16h3v1h-3zM15 16h1v1h-1zM17 16h2v1h-2zM20 16h2v1h-2zM24 16h2v1h-2zM31 16h1v1h-1zM4 17h1v1h-1zM6 17h1v1h-1zM11 17h4v1h-4zM16 17h1v1h-1zM18 17h1v1h-1zM20 17h3v1h-3zM26 17h7v1h-7zM6 18h6v1h-6zM15 18h5v1h-5zM24 18h1v1h-1zM27 18h4v1h-4zM32 18h1v1h-1zM4 19h1v1h-1zM7 19h3v1h-3zM11 19h1v1h-1zM13 19h1v1h-1zM15 19h1v1h-1zM17 19h1v1h-1zM21 19h1v1h-1zM26 19h1v1h-1zM28 19h1v1h-1zM31 19h2v1h-2zM4 20h2v1h-2zM7 20h1v1h-1zM9 20h3v1h-3zM14 20h1v1h-1zM16 20h2v1h-2zM21 20h1v1h-1zM23 20h3v1h-3zM31 20h1v1h-1zM4 21h1v1h-1zM6 21h2v1h-2zM9 21h1v1h-1zM13 21h2v1h-2zM17 21h2v1h-2zM20 21h1v1h-1zM22 21h1v1h-1zM26 21h4v1h-4zM31 21h2v1h-2zM6 22h2v1h-2zM10 22h3v1h-3zM14 22h1v1h-1zM19 22h1v1h-1zM21 22h1v1h-1zM30 22h1v1h-1zM32 22h1v1h-1zM6 23h4v1h-4zM13 23h2v1h-2zM16 23h1v1h-1zM18 23h1v1h-1zM21 23h3v1h-3zM31 23h2v1h-2zM4 24h2v1h-2zM8 24h6v1h-6zM15 24h1v1h-1zM17 24h2v1h-2zM20 24h2v1h-2zM23 24h7v1h-7zM32 24h1v1h-1zM12 25h1v1h-1zM16 25h1v1h-1zM20 25h1v1h-1zM23 25h2v1h-2zM28 25h1v1h-1zM32 25h1v1h-1zM4 26h7v1h-7zM13 26h1v1h-1zM15 26h6v1h-6zM23 26h2v1h-2zM26 26h1v1h-1zM28 26h3v1h-3zM32 26h1v1h-1zM4 27h1v1h-1zM10 27h1v1h-1zM12 27h1v1h-1zM15 27h1v1h-1zM17 27h1v1h-1zM19 27h1v1h-1zM21 27h1v1h-1zM23 27h2v1h-2zM28 27h1v1h-1zM4 28h1v1h-1zM6 28h3v1h-3zM10 28h1v1h-1zM12 28h2v1h-2zM16 28h2v1h-2zM20 28h10v1h-10zM31 28h1v1h-1zM4 29h1v1h-1zM6 29h3v1h-3zM10 29h1v1h-1zM14 29h1v1h-1zM17 29h2v1h-2zM20 29h3v1h-3zM25 29h1v1h-1zM32 29h1v1h-1zM4 30h1v1h-1zM6 30h3v1h-3zM10 30h1v1h-1zM14 30h1v1h-1zM19 30h1v1h-1zM22 30h4v1h-4zM29 30h4v1h-4zM4 31h1v1h-1zM10 31h1v1h-1zM12 31h1v1h-1zM16 31h1v1h-1zM18 31h5v1h-5zM24 31h1v1h-1zM28 31h2v1h-2zM31 31h2v1h-2zM4 32h7v1h-7zM12 32h4v1h-4zM17 32h6v1h-6zM24 32h1v1h-1zM26 32h1v1h-1zM28 32h1v1h-1zM31 32h1v1h-1z";
 
   window.customCards = window.customCards || [];
-  if (wideResource) {
-    customElements.define(genEditorTag, GenCardEditor);
-    customElements.define(`${wideCardTag}-compact`, class extends DeyeLcdGridInverter {});
-    customElements.define(`${wideCardTag}-landscape`, GenWideLandscape);
-    customElements.define(wideCardTag, GenWidePanel);
-    window.customCards.push({
-      type: wideCardTag,
-      name: "GEN Wide",
-      preview: true,
-      documentationURL: "https://github.com/poligor84/Generate-lcd-home/tree/gen-wide#gen-wide",
-      description: "Повноширинна панель потоків енергії для Home Assistant.",
-    });
-    return;
-  }
-  customElements.define(editorTag, DeyeLcdEditor);
   customElements.define(genEditorTag, GenCardEditor);
-  customElements.define(cardTag, DeyeLcdGridInverter);
-  for (const alias of ["deye-lcd-tehnika", gridInverterTag, legacyCardTag]) {
-    if (!customElements.get(alias)) customElements.define(alias, class extends DeyeLcdGridInverter {});
-  }
-  if (!customElements.get(classicCardTag)) customElements.define(classicCardTag, DeyeLcd);
-  console.info(`%c GEN %c ${version} `, "color:#f5f9e6;background:#485b32;font-weight:700", "color:#485b32;background:#e7ebdf");
+  customElements.define(`${wideCardTag}-compact`, class extends DeyeLcdGridInverter {});
+  customElements.define(`${wideCardTag}-landscape`, GenWideLandscape);
+  customElements.define(wideCardTag, GenWidePanel);
   window.customCards.push({
-    type: cardTag,
-    name: "deye-lcd-gen",
+    type: wideCardTag,
+    name: "GEN Wide",
     preview: true,
-    documentationURL: "https://github.com/hrudkaav/deye-lcd-tehnika",
-    description: "Сонячна генерація, мережа та потужність гібридного й мережевого інверторів.",
-  }, {
-    type: classicCardTag,
-    name: "Deye · LCD ТЕХНіКА · Оригінал",
-    preview: true,
-    documentationURL: "https://github.com/hrudkaav/deye-lcd-tehnika",
-    description: `Екран Deye зі світлим, темним та автоматичним оформленням, меню System Setup і добовими графіками. ${version}.`,
+    documentationURL: "https://github.com/poligor84/Generate-lcd-home/tree/gen-wide#gen-wide",
+    description: "Повноширинна панель потоків енергії для Home Assistant.",
   });
 })();
