@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.19";
+  const version = "GEN 3.7.20";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -90,6 +90,7 @@
   const acSources = ["grid", "load"];
   const screenWhite = "#ffffff";
   const flowThreshold = 5;
+  const solisStandbyWatts = 50;
   const gridOffVoltage = 20;
   const pvInputs = [1, 2, 3, 4, 5, 6];
   const gaugeRadius = 41;
@@ -552,6 +553,33 @@
     { name: "gen-micro", from: [235, 106], via: [235, 117], to: [224, 126], hidden: true },
   ];
 
+  const genSceneWires = [
+    { name:"solar", points:[[80,112],[104,112],[104,190],[89,190]], radius:3.5 },
+    { name:"grid", points:[[305,84],[286,84],[286,116],[275,116]] },
+    { name:"battery", points:[[247,142],[240,142],[240,174],[113,174],[113,203],[89,203]], radius:3.5 },
+    { name:"load", points:[[247,134],[231,134],[231,153],[163,153],[163,137]] },
+    { name:"gen-micro", points:[[209,120],[247,120]] },
+    { name:"gen-battery", points:[[89,218],[124,218],[124,227],[187.25,227]], clip:"gen-battery-edge" },
+    { name:"gen-battery-left", points:[[89,218],[124,218],[124,227],[162.25,227]], clip:"gen-battery-left-edge" },
+    { name:"gen-makeskyblue", points:[[220.5,217],[190.5,217]], clip:"gen-controller-edge" },
+    { name:"gen-home", points:[[275,140],[283,140],[283,214],[297.5,214]], clip:"gen-house-edge" },
+    { name:"gen-backup-in", points:[[89,208],[118,208],[118,166],[253,166]] },
+    { name:"gen-backup-out", points:[[269,166],[279,166],[279,214],[297.5,214]], clip:"gen-house-edge" },
+  ].map(wire => ({ ...wire, name:`scene-${wire.name}` }));
+
+  function roundedRoute(points, radius) {
+    return points.map((point, index) => {
+      if (index === 0) return `M${point.join(" ")}`;
+      if (!radius || index === points.length - 1) return `L${point.join(" ")}`;
+      const inset = neighbor => {
+        const distance = Math.hypot(neighbor[0] - point[0], neighbor[1] - point[1]);
+        const fraction = Math.min(radius, distance / 2) / distance;
+        return point.map((value, axis) => value + (neighbor[axis] - value) * fraction).join(" ");
+      };
+      return `L${inset(points[index - 1])}Q${point.join(" ")} ${inset(points[index + 1])}`;
+    }).join("");
+  }
+
   const batterySocField = { key: "soc", label: "Заряд АКБ", unit: "%" };
   const inverterColumns = [0, 1, 2].map(index => ({ prefix: `inv${index}`, label: `#${index + 1}` }));
   detailBreakdowns.push({ key: "inverters", title: "Окремі інвертори", columns: inverterColumns,
@@ -1010,6 +1038,9 @@
         <g class="sep3d">
           ${icon === "house" ? alarmHalo3d([0, 18], 40, 13) : ""}
           <image class="obj3d" x="-37" y="-42" width="74" height="74" data-obj3d="${object3d[icon] ?? ""}"/>
+          ${gridInverter && icon === "grid-inverter" ? `<image class="gen-landscape-only gen-solis-body"
+            href="${asset3d("wide-solis-s5-gc")}" x="-32" y="-42" width="65" height="58" preserveAspectRatio="none"
+            transform="matrix(1 .125 0 1 0 1.2)"/>` : ""}
           ${icon === "house" ? alarmSiren3d([1.5, -30], 2.6) : ""}
           <g class="anim3d">${anim3d(icon)}</g>
           ${icon === "grid" ? poleWires("pole_tile_", tileGridWires, (x, y) => [-37 + 74 * x / 1254, -42 + 74 * y / 1254], .55) : ""}
@@ -1083,25 +1114,27 @@
     </g>`;
   }
 
-  function wire({ name, from, bendX, via, to, hidden = false }, gridInverter) {
-    const path = via
+  function wire({ name, from, bendX, via, to, points, radius, clip, hidden = false }, gridInverter) {
+    const path = points ? roundedRoute(points, radius) : via
       ? `M${from.join(" ")}L${via.join(" ")}L${to.join(" ")}`
       : `M${from.join(" ")}H${bendX}V${to[1]}H${to[0]}`;
     const arrowAt = (point, previous, direction) => {
       const angle = Math.atan2(point[1] - previous[1], point[0] - previous[0]) * 180 / Math.PI;
       return `<g transform="rotate(${angle} ${point.join(" ")})">${flowArrows(point, point[0] - 1, direction)}</g>`;
     };
-    const arrows = via
+    const endsAtHouse = clip === "gen-house-edge";
+    const arrows = points ? "" : via
       ? arrowAt(to, via, "forward") + arrowAt(from, via, "backward")
       : flowArrows(to, bendX, "forward") + flowArrows(from, bendX, "backward");
-    return `<g class="wire" data-wire="${name}" data-flow="off"${hidden ? " hidden" : ""}>
+    return `<g class="wire" data-wire="${name}" data-flow="off"${points ? " data-gen-scene-wire" : ""}${clip ? ` clip-path="url(#${clip})"` : ""}${hidden ? " hidden" : ""}>
       ${gridInverter ? `<path class="gen-wire-outline" d="${path}" aria-hidden="true"/>` : ""}
       <path class="wire-track" d="${path}"/>
+      ${endsAtHouse ? '<path class="gen-wire-terminal" d="M294.5 214H297.5"/>' : ""}
       ${gridInverter ? "" : arrows}
       <circle class="classic-only dot forward" r="2.8"><animateMotion dur="2s" path="${path}" repeatCount="indefinite"/></circle>
       <circle class="classic-only dot backward" r="2.8"><animateMotion dur="2s" path="${path}" repeatCount="indefinite" calcMode="linear" keyTimes="0;1" keyPoints="1;0"/></circle>
       <g class="technika-only flow-layer" aria-hidden="true"></g>
-      ${gridInverter ? arrows + sceneFlowArrows(via ? [from, via, to] : [from, [bendX, from[1]], [bendX, to[1]], to]) : ""}
+      ${gridInverter ? arrows + sceneFlowArrows(points ?? (via ? [from, via, to] : [from, [bendX, from[1]], [bendX, to[1]], to])) : ""}
       ${name === "grid" ? `<g class="grid-outage" role="img" aria-label="Мережу від’єднано">
         <g class="outage-legacy">
           <text x="259" y="77">Off grid</text>
@@ -1125,7 +1158,7 @@
       <rect class="hit" x="-35" y="-43" width="70" height="65" rx="5" fill="transparent"/>
       ${gen2dIcon("battery", 46, -23)}
       <image class="gen-icon-fallback" x="-23" y="-23" width="46" height="46" href="${picture3d("battery", false)}" data-gen-picture="battery" aria-hidden="true"/>
-      <rect x="-23.5" y="-43" width="47" height="16" rx="5" fill="#172a2d" fill-opacity=".93" aria-hidden="true"/>
+      <rect data-gen-voltage-backdrop x="-23.5" y="-43" width="47" height="16" rx="5" fill="#172a2d" fill-opacity=".93" aria-hidden="true"/>
       <text class="gen-battery-soc" x="0" y="-32" data-gen-battery-soc>—</text>
       <text class="gen-battery-label" y="43" ${textAttributes(label)}>Акумулятор</text>
       <text class="gen-battery-power" y="32" data-gen-battery-power>—</text>
@@ -3586,6 +3619,96 @@
     :host([data-look="3d"][data-scene="separate"][data-night]) .screen[data-grid-inverter] .wire .technika-arrow {
       fill:#ecf7c3;
     }
+
+    .gen-landscape-only, .screen .wire[data-gen-scene-wire] { display:none; }
+    :host([data-look="3d"][data-scene="scene"]) .screen[data-gen-landscape] {
+      --gen-amber:#ffd081; --gen-blue:#9cddff; --gen-battery:#c4edb9; --gen-backup:#85f5c7;
+      --step-near:#cabea4; --step-far:#b7ad97;
+    }
+    :host([data-look="3d"][data-scene="scene"]) .screen[data-gen-landscape] .gen-landscape-only { display:inline; }
+    :host([data-look="3d"][data-scene="scene"]) .screen[data-gen-landscape] > .wire[data-gen-scene-wire]:is([data-flow="forward"],[data-flow="backward"],[data-idle-visible]) { display:inline; }
+    .screen[data-gen-landscape] > :is(.wire:not([data-gen-scene-wire]),.ring3d,.status-text,.parallel) { display:none !important; }
+    .screen[data-gen-landscape] > [data-open-about] { transform:translate(59px,-14px); }
+    .screen[data-gen-landscape] > [data-open-about] .hit { cx:202px; cy:144px; r:14px; }
+    .screen[data-gen-landscape] [data-gauge="grid_inverter_power"] { transform:translate(151px,128px) scale(.76); }
+    .screen[data-gen-landscape] [data-gauge="grid_inverter_power"][data-gen-idle] { display:none; }
+    .screen[data-gen-landscape] [data-gauge="grid_inverter_power"] :is(.hud-track,.hud-edge,.hud-glow,.hud-fill,.scale) { display:none !important; }
+    .screen[data-gen-landscape] [data-gauge="grid_inverter_power"] .inverter-label { transform:translate(-10px,0); }
+    .screen[data-gen-landscape] [data-gauge="grid_inverter_power"] .value { transform:translate(-7px,0); }
+    :host([data-look="3d"][data-scene="scene"]) .screen[data-gen-landscape] [data-gauge="grid_inverter_power"] .unit { transform:translate(17px,-11px); }
+    .screen[data-gen-landscape] [data-gauge="grid_inverter_power"] [data-obj3d] { clip-path:url(#gen-solis-stand); }
+    .screen[data-gen-landscape] .gen-micro { transform:translate(200px,120px); }
+    .screen[data-gen-landscape] .gen-makeskyblue { transform:translate(232px,212px); }
+    .screen[data-gen-landscape] [data-gen-picture="battery"] { transform:translateY(5px); }
+    .screen[data-gen-landscape] :is(.gen-battery-soc,[data-gen-voltage-backdrop]) { transform:translateY(6px); }
+    .screen[data-gen-landscape] [data-gen-battery-power] { transform:translateY(4px); }
+    .screen[data-gen-landscape] .gen-battery-label { transform:translateY(-1px); }
+    .screen[data-gen-landscape] [data-gauge="grid_power"] :is(.value,.unit) { translate:0 -6px; }
+    :host([data-look="3d"][data-scene="scene"]) .screen[data-gen-landscape] .gauge .value {
+      font-size:13px; fill:var(--gen-value,#ebf7f2) !important; stroke-width:.95px;
+    }
+    :host([data-look="3d"][data-scene="scene"]) .screen[data-gen-landscape] .gauge .unit {
+      font-size:8px; fill:var(--gen-value,#ebf7f2) !important; stroke-width:.65px;
+    }
+    :host([data-look="3d"][data-scene="scene"]) .screen[data-gen-landscape] .gauge .scale { font-size:8px; opacity:.76; }
+    :host([data-look="3d"][data-scene="scene"]) .screen[data-gen-landscape] :is(.gen-home-power,.gen-micro-power,.gen-battery-power,.gen-makeskyblue-power) {
+      font-size:8.7px; fill:var(--gen-value,#ebf7f2); stroke-width:1px;
+    }
+    .screen[data-gen-landscape] :is([data-gauge="grid_power"],[data-gauge="grid_inverter_power"],.gen-micro,.gen-home) { --gen-value:var(--gen-blue); }
+    .screen[data-gen-landscape] :is([data-gauge="pv_power"],[data-gauge="grid_inverter_power"][data-gen-generating],.gen-micro[data-gen-generating]),
+    .screen[data-gen-landscape][data-grid-flow="export"] [data-gauge="grid_power"] { --gen-value:var(--gen-amber); }
+    .screen[data-gen-landscape][data-gen-backup] .gen-home { --gen-value:var(--gen-backup); }
+    .screen[data-gen-landscape] .gen-cabinets { pointer-events:none; filter:drop-shadow(1px 1px 1.2px #0a1e25); }
+    .screen[data-gen-landscape] .gen-avr-label { fill:#172a35; font-size:5.1px; font-weight:900; text-anchor:middle; }
+    .screen[data-gen-landscape] .gen-backup-reading {
+      fill:var(--gen-backup); font-size:6.6px; font-weight:750; text-anchor:middle;
+      paint-order:stroke; stroke:#0b1d27; stroke-width:1.1px;
+    }
+    .screen[data-gen-landscape][data-gen-backup] .gen-avr-label { fill:#ff4740; }
+    .screen[data-gen-landscape] :is(.gen-grid-led,.gen-deye-led) { fill:#8f9698; }
+    .screen[data-gen-landscape][data-grid-connection="on"] :is(.gen-grid-led,.gen-deye-led) { fill:#8dff9a; }
+    .screen[data-gen-landscape][data-grid-connection="off"] :is(.gen-grid-led,.gen-deye-led) { fill:#f56b61; }
+    :host([data-night]) .screen[data-gen-landscape] { --step-near:#786c65; --step-far:#435b77; }
+    :host([data-night]) .screen[data-gen-landscape] .gen-vegetation { filter:brightness(.72) saturate(.76); }
+    :host([data-night]) .screen[data-gen-landscape] .gen-solis-body { filter:brightness(.62) saturate(.86); }
+    :host([data-night]) .screen[data-gen-landscape] .gen-deye-logo { filter:brightness(0) invert(1) drop-shadow(0 0 .4px #345671); }
+    :host([data-look="3d"][data-scene="scene"]) .screen[data-gen-landscape] .top { fill:#122b39; }
+    :host([data-look="3d"][data-scene="scene"][data-night]) .screen[data-gen-landscape] .top { fill:#e7f1fa; }
+    :host([data-night]) .gen-solar-glint, :host([data-motion="off"]) .gen-solar-glint { display:none; }
+
+    .screen[data-gen-landscape] .wire[data-gen-scene-wire] { --gen-flow-color:var(--gen-blue); }
+    .screen[data-gen-landscape] .wire:is([data-wire="scene-solar"],[data-wire="scene-load"][data-flow="backward"],[data-wire="scene-gen-micro"][data-flow="forward"]),
+    .screen[data-gen-landscape][data-grid-flow="export"] .wire[data-wire="scene-grid"] { --gen-flow-color:var(--gen-amber); }
+    .screen[data-gen-landscape] .wire:is([data-wire="scene-gen-battery"],[data-wire="scene-gen-battery-left"],[data-wire="scene-gen-makeskyblue"]) { --gen-flow-color:var(--gen-battery); }
+    .screen[data-gen-landscape] .wire:is([data-wire="scene-gen-backup-in"],[data-wire="scene-gen-backup-out"]) { --gen-flow-color:var(--gen-backup); }
+    :host([data-look="3d"][data-scene="scene"]) .screen[data-gen-landscape] .wire[data-gen-scene-wire] > .wire-track {
+      stroke:var(--gen-flow-color); opacity:.88; stroke-width:.85;
+    }
+    .screen[data-gen-landscape] .gen-wire-terminal { fill:none; stroke:var(--gen-flow-color); opacity:.88; stroke-width:.85; }
+    :host([data-look="3d"][data-scene="scene"]) .screen[data-gen-landscape] .wire[data-gen-scene-wire][data-flow="off"] > :is(.wire-track,.gen-wire-outline) { opacity:.45; }
+    :host([data-look="3d"][data-scene="scene"]) .screen[data-gen-landscape] .wire[data-gen-scene-wire] .gen-scene-arrows path {
+      fill:var(--gen-flow-color); stroke:#142833; stroke-width:1; transform:scale(.68);
+    }
+    :host([data-look="3d"][data-scene="scene"]) .screen[data-gen-landscape] .wire[data-gen-scene-wire] .flow-layer { --flow:var(--gen-flow-color); }
+    :host([data-look="3d"][data-scene="scene"]) .screen[data-gen-landscape] .wire[data-gen-scene-wire] :is(.particle-body,.flow-core) {
+      fill:var(--gen-flow-color); r:1.55px; stroke:#152735; stroke-width:.55;
+    }
+    :host([data-look="3d"][data-scene="scene"]) .screen[data-gen-landscape] .wire[data-gen-scene-wire] .flow-tail-glow { display:inline; opacity:.58; }
+    :host(:not([data-night])) .screen[data-gen-landscape] .pole-wire :is(.flow-core,.particle-body) { stroke:#19445b; stroke-width:.7; }
+    @keyframes gen-avr-cycle {
+      0%, 79.999% { fill:#ff4740; filter:drop-shadow(0 0 1px #ff645a); }
+      80%, 100% { fill:#701e1b; filter:none; }
+    }
+    @keyframes gen-deye-led-cycle {
+      0%, 33.332% { fill:#93ff9d; filter:drop-shadow(0 0 .8px #a3ff9c); }
+      33.333%, 100% { fill:#276b42; filter:none; }
+    }
+    @media (prefers-reduced-motion:no-preference) {
+      :host([data-motion="on"]) .screen[data-gen-backup] .gen-avr-label { animation:gen-avr-cycle 2.5s steps(1,end) infinite; }
+      :host([data-motion="on"]) .screen[data-gen-landscape][data-grid-connection="on"] .gen-deye-led { animation:gen-deye-led-cycle 1.5s steps(1,end) var(--led-delay) infinite; }
+    }
+    @media (prefers-reduced-motion:reduce) { .gen-solar-glint { display:none; } }
+
 
     :host([data-look="3d"]) .screen[data-grid-inverter]:has([data-wire="grid"][data-flow="forward"]) [data-gauge="grid_power"],
     :host([data-look="3d"]) .screen[data-grid-inverter]:has([data-wire="battery"][data-flow="forward"]) [data-gauge="hybrid_inverter_power"] {
@@ -6085,7 +6208,7 @@ ${gridStyles}
     constructor(layout = gaugeLayout) {
       super();
       const gridInverter = layout === gridInverterLayout;
-      const wires = gridInverter ? genWireLayout : wireLayout;
+      const wires = gridInverter ? [...genWireLayout, ...genSceneWires] : wireLayout;
       this.gridInverter = gridInverter;
       const centerLabel = gridInverter ? pair("GEN · Inverter status", "GEN · Стан інвертора") : pair("About Deye LCD", "Про картку Deye LCD");
       this.deviceColorScheme = window.matchMedia?.("(prefers-color-scheme: dark)");
@@ -6182,9 +6305,34 @@ ${gridStyles}
             <filter id="deye-alarm-blur" x="-50%" y="-80%" width="200%" height="260%"><feGaussianBlur stdDeviation="5"/></filter>
             <radialGradient id="deye-3d-under"><stop offset="0" stop-color="#000" stop-opacity=".48"/><stop offset=".55" stop-color="#000" stop-opacity=".3"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
           </defs>
+          ${gridInverter ? `<defs>
+            <clipPath id="gen-battery-edge"><rect width="187.25" height="268"/></clipPath>
+            <clipPath id="gen-battery-left-edge"><rect width="162.25" height="268"/></clipPath>
+            <clipPath id="gen-controller-edge"><rect x="190.5" width="30" height="268"/></clipPath>
+            <clipPath id="gen-house-edge"><rect width="297.5" height="268"/></clipPath>
+            <clipPath id="gen-solis-stand"><rect x="-37" y="1.6" width="74" height="31"/></clipPath>
+            <clipPath id="gen-panel-glass"><polygon points="72.2,80.1 94.8,84.8 82,106.8 46.8,100.5 59.3,80"/></clipPath>
+            <linearGradient id="gen-panel-shine">
+              <stop stop-color="#fff" stop-opacity="0"/><stop offset=".52" stop-color="#f5fdff" stop-opacity=".46"/>
+              <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+            </linearGradient>
+            <linearGradient id="gen-house-step"><stop stop-color="var(--step-near)"/><stop offset="1" stop-color="var(--step-far)"/></linearGradient>
+          </defs>` : ""}
           <g class="look3d-only scene3d" aria-hidden="true">
             <image class="scene3d-bg" x="0" y="0" width="400" height="268" preserveAspectRatio="xMidYMid slice" data-scene3d/>
-            ${gridInverter ? `<image class="gen-scene-flowers" width="400" height="268"/>` : ""}
+            ${gridInverter ? `<g class="gen-landscape-only" pointer-events="none">
+              <g data-idle-solis hidden>
+                <image class="gen-vegetation" href="${asset3d("wide-idle-trees")}" x="109" y="79" width="88" height="58"/>
+                <image class="gen-vegetation" href="${asset3d("wide-idle-shrubs")}" x="148" y="122" width="19" height="15"/>
+              </g>
+              <image data-idle-micro class="gen-vegetation" href="${asset3d("wide-idle-shrubs")}" x="193" y="113" width="34" height="26" hidden/>
+              <g class="gen-solar-glint" clip-path="url(#gen-panel-glass)">
+                <rect x="43" y="76" width="24" height="37" fill="url(#gen-panel-shine)">
+                  <animate attributeName="x" values="25;25;105;105" keyTimes="0;.17;.75;1" dur="6.4s" repeatCount="indefinite"/>
+                </rect>
+              </g>
+              <path d="M313 225L321 228L317 231L310 230Z" fill="url(#gen-house-step)" opacity=".65"/>
+            </g>` : ""}
             ${poleWires("pole_scene_", sceneGridWires, scenePoint, .7)}
             ${gridInverter ? `<g class="gen-grid-repair">
               <g class="gen-repair-night-light gen-repair-spill">
@@ -6245,6 +6393,17 @@ ${gridStyles}
             <g class="technika-only" aria-hidden="true">${technikaGear(false)}${technikaGear(true)}</g>
           </g>
           ${wires.map(layout => wire(layout, gridInverter)).join("")}
+          ${gridInverter ? `<g class="gen-landscape-only gen-cabinets" aria-hidden="true">
+            <image href="${asset3d("wide-rsha")}" x="247" y="110" width="28" height="40"/>
+            <circle class="gen-grid-led" cx="271.35" cy="115.7" r="2" stroke="#193b33" stroke-width=".7"/>
+            <image href="${asset3d("wide-avr")}" x="253" y="155" width="16" height="22"/>
+            <text class="gen-avr-label" x="261" y="164.3">АВР</text>
+            <text class="gen-backup-reading" x="202" y="162" data-backup-reading hidden></text>
+          </g>
+          <g class="gen-landscape-only" aria-hidden="true" pointer-events="none">
+            <image class="gen-deye-logo" href="${asset3d("wide-deye-logo")}" x="67" y="211" width="15" height="6" transform="translate(0 5.4) skewY(-4.3)"/>
+            ${[0,1,2].map(i => `<circle class="gen-deye-led" cx="${71.7+i*2.8}" cy="${200.15-i*.13}" r=".85" stroke="#182b2b" stroke-width=".25" style="--led-delay:${i*.5}s"/>`).join("")}
+          </g>` : ""}
           <circle class="status" cx="202" cy="142" r="25" fill="${screenWhite}"/>
           <circle class="technika-only status-ring" cx="202" cy="142" r="21.75" fill="none" stroke="#719482" stroke-width=".7" aria-hidden="true"/>
           <g class="look3d-only ring3d" aria-hidden="true">
@@ -6995,7 +7154,7 @@ ${gridStyles}
       if (this.gridInverter) {
         const afternoon = Number(parts.hour) >= 13;
         const month = Number(parts.month);
-        this.toggleAttribute("data-heating-evening", afternoon && (month >= 11 || month <= 2));
+        this.toggleAttribute("data-heating-evening", afternoon && (month === 12 || month <= 2));
         if (this.clockAfternoon !== afternoon) {
           this.clockAfternoon = afternoon;
           this.update3d();
@@ -8077,7 +8236,7 @@ ${gridStyles}
 
     syncFlowEngine() {
       const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const active = this.isConnected && this.dataset.theme === "technika" && !reduce && this.wires
+      const active = this.isConnected && this.dataset.theme === "technika" && this.dataset.motion !== "off" && !reduce && this.wires
         && Object.values(this.wires).some(wire => wire?.dataset.flow !== "off");
       if (active && !this.flowFrame) {
         this.flowLast = performance.now();
@@ -8101,6 +8260,10 @@ ${gridStyles}
       for (const [name, wire] of Object.entries(this.wires ?? {})) {
         const layer = wire?.querySelector(".flow-layer");
         if (!layer) continue;
+        if (wire.classList.contains("wire") && wire.hasAttribute("data-gen-scene-wire") !== this.screen.hasAttribute("data-gen-landscape")) {
+          if (layer.dataset.key) clearFlowLayer(layer);
+          continue;
+        }
         const direction = wire.dataset.flow;
         if (direction === "off") { if (layer.firstChild || layer.dataset.key) clearFlowLayer(layer); continue; }
         const state = (this.flowState ??= {})[name] ??= { phase:Math.random(), sparks:[] };
@@ -8420,10 +8583,6 @@ ${gridStyles}
       this.outage3d = outage;
       this.afternoon3d = afternoon;
       this.toggleAttribute("data-night", night);
-      if (scene && this.gridInverter) {
-        const flowers = this.screen.querySelector(".gen-scene-flowers:not([href])");
-        flowers?.setAttribute("href", asset3d("gen-scene-flowers"));
-      }
       for (const image of this.screen.querySelectorAll("[data-obj3d], [data-src3d], [data-scene3d]")) {
         // Only the pictures of the chosen view are requested: the scene, or a picture in every gauge.
         if (this.gridInverter && image.dataset.obj3d === "generator") continue;
@@ -8458,6 +8617,7 @@ ${gridStyles}
       delete this.dataset.look;
       this.removeAttribute("data-night");
       this.updateGen2d(true);
+      if (this.screen.hasAttribute("data-gen-landscape")) this.update();
       if (!this.appearanceDialog.hidden && !this.workshopView) this.renderAppearance();
     }
 
@@ -8559,6 +8719,9 @@ ${gridStyles}
       const battery = this.shadowRoot.querySelector("[data-gen-battery]");
       this.genPictures = this.screen.querySelectorAll("[data-gen-picture]");
       this.genHomePower = this.screen.querySelector("[data-gen-home-power]");
+      this.backupReading = this.screen.querySelector("[data-backup-reading]");
+      this.solisVegetation = this.screen.querySelector("[data-idle-solis]");
+      this.microVegetation = this.screen.querySelector("[data-idle-micro]");
       this.genMicro = this.screen.querySelector("[data-gen-micro]");
       this.genMicroImage = this.genMicro.querySelector("image");
       this.genMicroPower = this.genMicro.querySelector("[data-gen-micro-power]");
@@ -8608,6 +8771,8 @@ ${gridStyles}
         { key: "grid_voltage_b", label: "Напруга мережі — фаза B", english: "Grid voltage — phase B" },
         { key: "grid_voltage_c", label: "Напруга мережі — фаза C", english: "Grid voltage — phase C" },
         { key: "grid_connected", label: "Стан підключення до мережі", english: "Grid connection status", selector: { entity: { domain: "binary_sensor" } } },
+        { key: "backup_power", label: "Потужність резервного виходу", english: "Backup output power" },
+        { key: "invert_backup_home_power", label: "Змінити знак потужності будинку під час Backup", english: "Reverse house power sign on backup", selector: { boolean: {} } },
         { key: "battery_power", label: "Потужність акумулятора", english: "Battery power" },
         { key: "micro_power", label: "Сенсор потужності мікроінвертора 1", english: "Microinverter power sensor 1" },
         { key: "micro_power_2", label: "Сенсор потужності мікроінвертора 2", english: "Microinverter power sensor 2" },
@@ -8667,6 +8832,8 @@ ${gridStyles}
         this.setFlow(`pole_tile_${index}`, this.dataset.scene === "separate" ? polePower : null);
         this.setFlow(`pole_scene_${index}`, this.dataset.scene === "scene" ? polePower : null);
       }
+      const landscape = this.dataset.look === "3d" && this.dataset.scene === "scene";
+      this.screen.toggleAttribute("data-gen-landscape", landscape);
       this.wires.grid.toggleAttribute("data-disconnected", gridOff);
       this.setFlow("solar", powers.pv_power > 0 ? powers.pv_power : null);
       this.setFlow("grid", gridOff ? null : grid);
@@ -8689,13 +8856,13 @@ ${gridStyles}
         : [gridOff ? 0 : grid, powers.hybrid_inverter_power, powers.grid_inverter_power];
       const homePower = homeInputs.includes(null) ? null : homeInputs.reduce((sum, power) => sum + power, 0);
       const microSources = [{ id: this.config.micro_power }, { id: this.config.micro_power_2 }];
-      const showMicro = microSources.some(source => source.id);
+      const microPower = powerTotal(microSources, states);
+      const showMicro = landscape ? Math.abs(microPower ?? 0) >= flowThreshold : microSources.some(source => source.id);
       this.genMicro.toggleAttribute("hidden", !showMicro);
       this.wires["gen-micro"].toggleAttribute("hidden", !showMicro);
       this.setFlow("gen-home", homePower, 0);
       const kw = this.t("kW", "кВт");
       const decimalSeparator = this.t(".", ",");
-      const microPower = powerTotal(microSources, states);
       this.setFlow("gen-micro", microPower);
       if (showMicro) {
         if (!this.genMicroImage.hasAttribute("href")) this.genMicroImage.setAttribute("href", genIconUrl("microinverter"));
@@ -8704,12 +8871,23 @@ ${gridStyles}
         this.genMicroPower.removeAttribute("textLength");
         if (this.genMicroPower.getComputedTextLength?.() > 43) this.genMicroPower.setAttribute("textLength", "43");
       }
-      const homeReading = homePower === null ? "—" : `${formatPower(homePower, false, decimalSeparator)} ${kw}`;
+      const backupSensor = this.config.backup_power;
+      const invertBackup = this.config.invert_backup_home_power === true;
+      const backupPower = backupSensor ? watts(states[backupSensor])
+        : invertBackup && homePower !== null ? Math.abs(homePower) : homePower;
+      const backupActive = landscape && gridOff && backupPower >= flowThreshold;
+      const displayedHomePower = signed(homePower, backupActive && invertBackup);
+      const homeReading = displayedHomePower === null ? "—" : `${formatPower(displayedHomePower, false, decimalSeparator)} ${kw}`;
+      this.screen.toggleAttribute("data-gen-backup", backupActive);
+      this.backupReading.toggleAttribute("hidden", !backupActive);
+      this.backupReading.textContent = backupActive && backupSensor
+        ? `Backup · ${formatPower(backupPower, false, decimalSeparator)} ${kw}` : "Backup";
       this.genHomePower.textContent = homeReading;
       this.genHomePower.toggleAttribute("data-zero-power", homePower === 0);
       this.genHomePower.removeAttribute("textLength");
       if (this.genHomePower.getComputedTextLength?.() > 48) this.genHomePower.setAttribute("textLength", "48");
-      const showMakeSkyBlue = Boolean(this.config.makeskyblue_power);
+      const controllerPower = signed(watts(states[this.config.makeskyblue_power]), this.config.invert_makeskyblue === true);
+      const showMakeSkyBlue = landscape ? Math.abs(controllerPower ?? 0) >= flowThreshold : Boolean(this.config.makeskyblue_power);
       this.makeSkyBlue.toggleAttribute("hidden", !showMakeSkyBlue);
       this.genBattery.setAttribute("transform", `translate(${showMakeSkyBlue ? 177 : 202} 222)`);
       this.wires["gen-battery"].toggleAttribute("hidden", showMakeSkyBlue);
@@ -8717,8 +8895,7 @@ ${gridStyles}
       this.wires["gen-makeskyblue"].toggleAttribute("hidden", !showMakeSkyBlue);
       this.setFlow("gen-battery", showMakeSkyBlue ? null : signed(batteryPower, true));
       this.setFlow("gen-battery-left", showMakeSkyBlue ? signed(batteryPower, true) : null);
-      const controllerPower = showMakeSkyBlue ? signed(watts(states[this.config.makeskyblue_power]), this.config.invert_makeskyblue === true) : null;
-      this.setFlow("gen-makeskyblue", controllerPower);
+      this.setFlow("gen-makeskyblue", showMakeSkyBlue ? controllerPower : null);
       if (showMakeSkyBlue) {
         if (!this.makeSkyBlueImage.hasAttribute("href")) this.makeSkyBlueImage.setAttribute("href", genIconUrl("makeskyblue"));
         this.makeSkyBluePower.textContent = controllerPower === null ? "—" : `${formatPower(controllerPower, false, decimalSeparator)} ${kw}`;
@@ -8728,6 +8905,29 @@ ${gridStyles}
         : `${batteryVoltage.toFixed(2).replace(".", decimalSeparator)} ${this.t("V", "В")}`;
       this.genBatteryPower.textContent = batteryPower === null ? "—" : `${formatPower(batteryPower, false, decimalSeparator)} ${kw}`;
       this.genBatteryPower.toggleAttribute("data-zero-power", batteryPower === 0);
+      const solisActive = Math.abs(gridInverterPower ?? 0) >= (gridInverterPower < 0 ? solisStandbyWatts : flowThreshold);
+      this.gauges.grid_inverter_power.element.toggleAttribute("data-gen-idle", !solisActive);
+      this.gauges.grid_inverter_power.element.toggleAttribute("data-gen-generating", gridInverterPower > 0);
+      this.genMicro.toggleAttribute("data-gen-generating", microPower > 0);
+      this.solisVegetation.toggleAttribute("hidden", solisActive);
+      this.microVegetation.toggleAttribute("hidden", showMicro);
+      const sceneFlow = {
+        solar: powers.pv_power > 0 ? powers.pv_power : null,
+        grid: gridOff ? null : grid,
+        battery: gridOff ? null : signed(powers.hybrid_inverter_power, this.config.invert_hybrid_inverter !== true),
+        load: gridOff || !solisActive ? null : signed(gridInverterPower, true),
+        "gen-micro": gridOff || !showMicro ? null : microPower,
+        "gen-battery": !showMakeSkyBlue ? signed(batteryPower, true) : null,
+        "gen-battery-left": showMakeSkyBlue ? signed(batteryPower, true) : null,
+        "gen-makeskyblue": showMakeSkyBlue ? controllerPower : null,
+        "gen-home": gridOff ? null : homePower,
+        "gen-backup-in": backupActive ? backupPower : null,
+        "gen-backup-out": backupActive ? backupPower : null,
+      };
+      for (const [name, power] of Object.entries(sceneFlow)) this.setFlow(`scene-${name}`, landscape ? power : null);
+      this.wires["scene-grid"].toggleAttribute("data-idle-visible", connection === "on");
+      this.wires["scene-gen-battery"].toggleAttribute("data-idle-visible", !showMakeSkyBlue);
+      this.wires["scene-gen-battery-left"].toggleAttribute("data-idle-visible", showMakeSkyBlue);
       this.screen.dataset.gridFlow = gridOff || grid === null || Math.abs(grid) < flowThreshold ? "idle" : grid < 0 ? "export" : "import";
       this.updateStatus(states, Object.values(powers));
       const name = typeof this.config.name === "string" ? this.config.name : "";
