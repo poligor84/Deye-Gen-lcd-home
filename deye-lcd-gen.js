@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.21";
+  const version = "GEN 3.7.22";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -556,7 +556,7 @@
 
   const genSceneWires = [
     { name:"solar", points:[[80,112],[104,112],[104,190],[89,190]], radius:3.5 },
-    { name:"grid", points:[[305,84],[286,84],[286,116],[275,116]] },
+    { name:"grid", points:[[305,84],[291,89],[261,96],[261,111.25]], radius:4, arrowOnLastSegment:true },
     { name:"battery", points:[[247,142],[240,142],[240,174],[113,174],[113,203],[89,203]], radius:3.5 },
     { name:"load", points:[[247,134],[231,134],[231,153],[163,153],[163,137]] },
     { name:"gen-micro", points:[[209,120],[247,120]] },
@@ -1093,18 +1093,20 @@
       <path class="technika-only technika-arrow ${direction}" d="M${x} ${y}L${tail} ${y - 3.8}L${notch} ${y}L${tail} ${y + 3.8}Z"/>`;
   }
 
-  function sceneFlowArrows(points) {
-    let start = points[0];
-    let end = points[1];
+  function sceneFlowArrows(points, arrowOnLastSegment) {
+    let start = points.at(-2);
+    let end = points.at(-1);
     let longest = 0;
-    for (let index = 1; index < points.length; index++) {
-      const previous = points[index - 1];
-      const next = points[index];
-      const length = Math.hypot(next[0] - previous[0], next[1] - previous[1]);
-      if (length <= longest) continue;
-      start = previous;
-      end = next;
-      longest = length;
+    if (!arrowOnLastSegment) {
+      for (let index = 1; index < points.length; index++) {
+        const previous = points[index - 1];
+        const next = points[index];
+        const length = Math.hypot(next[0] - previous[0], next[1] - previous[1]);
+        if (length <= longest) continue;
+        start = previous;
+        end = next;
+        longest = length;
+      }
     }
     const x = (start[0] + end[0]) / 2;
     const y = (start[1] + end[1]) / 2;
@@ -1115,7 +1117,7 @@
     </g>`;
   }
 
-  function wire({ name, from, bendX, via, to, points, radius, clip, hidden = false }, gridInverter) {
+  function wire({ name, from, bendX, via, to, points, radius, clip, arrowOnLastSegment, hidden = false }, gridInverter) {
     const path = points ? roundedRoute(points, radius) : via
       ? `M${from.join(" ")}L${via.join(" ")}L${to.join(" ")}`
       : `M${from.join(" ")}H${bendX}V${to[1]}H${to[0]}`;
@@ -1135,7 +1137,7 @@
       <circle class="classic-only dot forward" r="2.8"><animateMotion dur="2s" path="${path}" repeatCount="indefinite"/></circle>
       <circle class="classic-only dot backward" r="2.8"><animateMotion dur="2s" path="${path}" repeatCount="indefinite" calcMode="linear" keyTimes="0;1" keyPoints="1;0"/></circle>
       <g class="technika-only flow-layer" aria-hidden="true"></g>
-      ${gridInverter ? arrows + sceneFlowArrows(points ?? (via ? [from, via, to] : [from, [bendX, from[1]], [bendX, to[1]], to])) : ""}
+      ${gridInverter ? arrows + sceneFlowArrows(points ?? (via ? [from, via, to] : [from, [bendX, from[1]], [bendX, to[1]], to]), arrowOnLastSegment) : ""}
       ${name === "grid" ? `<g class="grid-outage" role="img" aria-label="Мережу від’єднано">
         <g class="outage-legacy">
           <text x="259" y="77">Off grid</text>
