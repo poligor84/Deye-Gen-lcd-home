@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.20";
+  const version = "GEN 3.7.21";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -23,7 +23,8 @@
   ];
   const manualAppearances = ["light", "dark"];
   const visualValues = { lcd_scene3d:["scene","separate"], lcd_motion:["on","off"], lcd_theme:["classic","technika","3d"], lcd_palette:["olive","graphite"],
-    lcd_appearance:["light","dark","auto"], lcd_auto_source:["ha","sun","device"], lcd_particles:["dot","glow","packet"] };
+    lcd_appearance:["light","dark","auto"], lcd_auto_source:["ha","sun","device"], lcd_particles:["dot","glow","packet"],
+    lcd_season_mode:["auto","manual"], lcd_manual_season:["summer","winter"] };
   /*
    * 0.8.33 · «Майстерня»: personal options ordered by the card's sponsors. They are not for everyone,
    * so every option is OFF by default and only switched on by the user in «Т» → «Майстерня».
@@ -3654,6 +3655,9 @@
     :host([data-look="3d"][data-scene="scene"]) .screen[data-gen-landscape] :is(.gen-home-power,.gen-micro-power,.gen-battery-power,.gen-makeskyblue-power) {
       font-size:8.7px; fill:var(--gen-value,#ebf7f2); stroke-width:1px;
     }
+    :host([data-look="3d"][data-gen-winter]:not([data-night])) .screen[data-gen-landscape] :is(.gauge .value,.gauge .unit,.gauge .scale) {
+      stroke:#263b53; stroke-width:1.25px; opacity:1;
+    }
     .screen[data-gen-landscape] :is([data-gauge="grid_power"],[data-gauge="grid_inverter_power"],.gen-micro,.gen-home) { --gen-value:var(--gen-blue); }
     .screen[data-gen-landscape] :is([data-gauge="pv_power"],[data-gauge="grid_inverter_power"][data-gen-generating],.gen-micro[data-gen-generating]),
     .screen[data-gen-landscape][data-grid-flow="export"] [data-gauge="grid_power"] { --gen-value:var(--gen-amber); }
@@ -3669,12 +3673,13 @@
     .screen[data-gen-landscape][data-grid-connection="on"] :is(.gen-grid-led,.gen-deye-led) { fill:#8dff9a; }
     .screen[data-gen-landscape][data-grid-connection="off"] :is(.gen-grid-led,.gen-deye-led) { fill:#f56b61; }
     :host([data-night]) .screen[data-gen-landscape] { --step-near:#786c65; --step-far:#435b77; }
-    :host([data-night]) .screen[data-gen-landscape] .gen-vegetation { filter:brightness(.72) saturate(.76); }
+    :host([data-gen-winter]) .screen[data-gen-landscape] { --step-near:#dbdeeb; --step-far:#a9b8cc; }
+    :host([data-gen-winter][data-night]) .screen[data-gen-landscape] { --step-near:#8997ae; --step-far:#4a5e7b; }
     :host([data-night]) .screen[data-gen-landscape] .gen-solis-body { filter:brightness(.62) saturate(.86); }
     :host([data-night]) .screen[data-gen-landscape] .gen-deye-logo { filter:brightness(0) invert(1) drop-shadow(0 0 .4px #345671); }
     :host([data-look="3d"][data-scene="scene"]) .screen[data-gen-landscape] .top { fill:#122b39; }
     :host([data-look="3d"][data-scene="scene"][data-night]) .screen[data-gen-landscape] .top { fill:#e7f1fa; }
-    :host([data-night]) .gen-solar-glint, :host([data-motion="off"]) .gen-solar-glint { display:none; }
+    :host(:is([data-night],[data-gen-winter],[data-motion="off"])) .gen-solar-glint { display:none; }
 
     .screen[data-gen-landscape] .wire[data-gen-scene-wire] { --gen-flow-color:var(--gen-blue); }
     .screen[data-gen-landscape] .wire:is([data-wire="scene-solar"],[data-wire="scene-load"][data-flow="backward"],[data-wire="scene-gen-micro"][data-flow="forward"]),
@@ -6321,11 +6326,6 @@ ${gridStyles}
           <g class="look3d-only scene3d" aria-hidden="true">
             <image class="scene3d-bg" x="0" y="0" width="400" height="268" preserveAspectRatio="xMidYMid slice" data-scene3d/>
             ${gridInverter ? `<g class="gen-landscape-only" pointer-events="none">
-              <g data-idle-solis hidden>
-                <image class="gen-vegetation" href="${asset3d("wide-idle-trees")}" x="109" y="79" width="88" height="58"/>
-                <image class="gen-vegetation" href="${asset3d("wide-idle-shrubs")}" x="148" y="122" width="19" height="15"/>
-              </g>
-              <image data-idle-micro class="gen-vegetation" href="${asset3d("wide-idle-shrubs")}" x="193" y="113" width="34" height="26" hidden/>
               <g class="gen-solar-glint" clip-path="url(#gen-panel-glass)">
                 <rect x="43" y="76" width="24" height="37" fill="url(#gen-panel-shine)">
                   <animate attributeName="x" values="25;25;105;105" keyTimes="0;.17;.75;1" dur="6.4s" repeatCount="indefinite"/>
@@ -6739,7 +6739,8 @@ ${gridStyles}
       this.dataset.palette = this.visualConfig().lcd_palette === "graphite" ? "graphite" : "olive";
       this.dataset.frame = storedFrame();
       this.updateAppearance(true);
-      this.update3d(true);
+      if (this.gridInverter) this.updateClock(true);
+      else this.update3d(true);
       this.statusSurface.setAttribute("fill", technika ? "url(#deye-technika-status)" : screenWhite);
       this.scale = installedInverters(config).reduce((total, index) =>
         total + readModel(config[inverterField(index, "inverter_model")], this.inverterCount > 1), 0);
@@ -6923,6 +6924,7 @@ ${gridStyles}
 
     resetVisualPreferences() {
       this.visualPreferences = { lcd_theme:this.gridInverter ? "3d" : "classic", lcd_palette:"olive", lcd_appearance:"auto", lcd_auto_source:"ha", lcd_particles:"dot", lcd_motion:"on", lcd_scene3d:"scene" };
+      if (this.gridInverter) this.visualPreferences.lcd_season_mode = "auto";
       this.saveVisualPreferences();
     }
 
@@ -7070,6 +7072,7 @@ ${gridStyles}
       const tab = ["themes", "motion", "workshop"].includes(this.apTab) ? this.apTab : "themes";
       const tabButton = (id, text) => `<button type="button" role="tab" data-ap-tab="${id}" ${this.gridInverter && id === "workshop" ? "hidden" : ""} aria-selected="${tab === id}">${text}</button>`;
       const show3d = config.lcd_theme === "3d" && !this.missing3dFiles;
+      const showSeason = this.gridInverter && show3d && config.lcd_scene3d === "scene";
       let body;
       if (tab === "workshop") body = `<div class="ap-ws">${this.workshopMarkup()}</div>`;
       else if (tab === "motion") {
@@ -7091,6 +7094,10 @@ ${gridStyles}
             ${button("lcd_appearance", "dark", icon.dark, ` aria-label="${t("Dark", "Темне")}"`)}
             <span class="ap-hint" data-auto-hint role="status">${auto ? sourceName : ""}</span>
           </div>
+          ${showSeason ? row("season-mode", t("Season", "Сезон"),
+            button("lcd_season_mode", "auto", t("Auto", "Авто")) + button("lcd_season_mode", "manual", t("Manual", "Вручну"))) : ""}
+          ${showSeason && config.lcd_season_mode === "manual" ? row("manual-season", t("Landscape", "Краєвид"),
+            button("lcd_manual_season", "summer", t("Summer", "Літо")) + button("lcd_manual_season", "winter", t("Winter", "Зима"))) : ""}
           ${technika ? `<span class="ap-label" id="ap-palette">${t("Palette", "Палітра")}</span>
             <div class="ap-swatches" role="group" aria-labelledby="ap-palette">
               ${button("lcd_palette", "olive", "", ` aria-label="${t("Olive", "Олива")}"`)}${button("lcd_palette", "graphite", "", ` aria-label="${t("Graphite", "Графіт")}"`)}
@@ -7132,7 +7139,7 @@ ${gridStyles}
       dialog.showModal();
     }
 
-    updateClock() {
+    updateClock(force3d = false) {
       const zone = this.hassData?.config?.time_zone;
       const locale = this.gridInverter ? this.t("en-US", "uk-UA") : "en-US";
       if (!this.clockFormatter || zone !== this.clockZone || locale !== this.clockLocale) {
@@ -7152,12 +7159,20 @@ ${gridStyles}
         : this.t(parts.weekday, weekdays[parts.weekday]);
       this.weekday.setAttribute("lang", this.t("en", "uk"));
       if (this.gridInverter) {
-        const afternoon = Number(parts.hour) >= 13;
+        const hour = Number(parts.hour);
         const month = Number(parts.month);
-        this.toggleAttribute("data-heating-evening", afternoon && (month === 12 || month <= 2));
-        if (this.clockAfternoon !== afternoon) {
-          this.clockAfternoon = afternoon;
-          this.update3d();
+        const dateWinter = month === 12 || month <= 2;
+        const { lcd_season_mode, lcd_manual_season } = this.visualConfig();
+        const winter = lcd_season_mode === "manual" ? lcd_manual_season === "winter" : dateWinter;
+        const minutes = hour * 60 + Number(parts.minute);
+        const isNight = minutes >= (winter ? 22 * 60 + 30 : 23 * 60) || hour < (winter ? 5 : 4);
+        const phase = isNight ? "night" : winter && hour >= 17 ? "evening" : hour >= 13 ? "afternoon" : "day";
+        const scene = this.dataset.look === "3d" && this.dataset.scene === "scene";
+        this.toggleAttribute("data-heating-evening", hour >= 13 && (scene ? winter : dateWinter));
+        if (force3d || this.clockWinter !== winter || this.clockScenePhase !== phase) {
+          this.clockWinter = winter;
+          this.clockScenePhase = phase;
+          this.update3d(force3d);
         }
       }
     }
@@ -8571,18 +8586,25 @@ ${gridStyles}
     }
 
     update3d(force = false) {
-      // Day or night follows sun.sun. The GEN scene also follows the card's clock in daylight.
+      // The GEN landscape follows its season's schedule. The separate pictures follow sun.sun.
       if (this.dataset.look !== "3d") return;
-      const night = this.hassData?.states?.["sun.sun"]?.state === "below_horizon";
       const scene = this.dataset.scene === "scene";
+      const landscape = scene && this.gridInverter;
+      const winter = landscape && Boolean(this.clockWinter);
+      const sunNight = this.hassData?.states?.["sun.sun"]?.state === "below_horizon";
+      let time = landscape ? this.clockScenePhase ?? "day" : sunNight ? "night" : "day";
+      if (time === "afternoon" && (winter ? this.missingWinterAfternoon3d : this.missingAfternoon3d)) time = "day";
+      if (time === "evening" && this.missingWinterEvening3d) time = "night";
+      const night = time === "night" || time === "evening";
       const outage = Boolean(this.gridOff3d);
-      const afternoon = scene && this.gridInverter && !night && this.clockAfternoon && !this.missingAfternoon3d;
-      if (!force && this.night3d === night && this.scene3d === scene && this.outage3d === outage && this.afternoon3d === afternoon) return;
-      this.night3d = night;
+      if (!force && this.time3d === time && this.winter3d === winter && this.scene3d === scene && this.outage3d === outage) return;
+      this.time3d = time;
+      this.winter3d = winter;
       this.scene3d = scene;
       this.outage3d = outage;
-      this.afternoon3d = afternoon;
       this.toggleAttribute("data-night", night);
+      this.toggleAttribute("data-gen-winter", winter);
+      if (landscape) this.updateGenPictures(night, winter);
       for (const image of this.screen.querySelectorAll("[data-obj3d], [data-src3d], [data-scene3d]")) {
         // Only the pictures of the chosen view are requested: the scene, or a picture in every gauge.
         if (this.gridInverter && image.dataset.obj3d === "generator") continue;
@@ -8595,8 +8617,7 @@ ${gridStyles}
         }
         // 0.8.37 · No grid: the scene and the grid picture show the repair crew at the poles.
         if (image.hasAttribute("data-scene3d")) {
-          const time = night ? "night" : afternoon ? "afternoon" : "day";
-          const sceneName = this.gridInverter ? `gen-scene_${time}` : `scene_${time}_summer${outage ? "_outage" : ""}`;
+          const sceneName = landscape ? `gen-scene${winter ? "-winter" : ""}_${time}` : `scene_${time}_summer${outage ? "_outage" : ""}`;
           image.setAttribute("href", asset3d(sceneName));
         }
         else if (image.dataset.obj3d === "grid" && outage) image.setAttribute("href", asset3d(`grid_${night ? "night" : "day"}_summer_outage`));
@@ -8613,9 +8634,16 @@ ${gridStyles}
         this.update3d();
         return;
       }
+      if (file === "3d-gen-scene-winter_afternoon.webp" || file === "3d-gen-scene-winter_evening.webp") {
+        if (file.endsWith("_afternoon.webp")) this.missingWinterAfternoon3d = true;
+        else this.missingWinterEvening3d = true;
+        this.update3d();
+        return;
+      }
       this.missing3dFiles = file || true;
       delete this.dataset.look;
       this.removeAttribute("data-night");
+      this.removeAttribute("data-gen-winter");
       this.updateGen2d(true);
       if (this.screen.hasAttribute("data-gen-landscape")) this.update();
       if (!this.appearanceDialog.hidden && !this.workshopView) this.renderAppearance();
@@ -8720,8 +8748,6 @@ ${gridStyles}
       this.genPictures = this.screen.querySelectorAll("[data-gen-picture]");
       this.genHomePower = this.screen.querySelector("[data-gen-home-power]");
       this.backupReading = this.screen.querySelector("[data-backup-reading]");
-      this.solisVegetation = this.screen.querySelector("[data-idle-solis]");
-      this.microVegetation = this.screen.querySelector("[data-idle-micro]");
       this.genMicro = this.screen.querySelector("[data-gen-micro]");
       this.genMicroImage = this.genMicro.querySelector("image");
       this.genMicroPower = this.genMicro.querySelector("[data-gen-micro-power]");
@@ -8737,7 +8763,7 @@ ${gridStyles}
     }
 
     static getStubConfig() {
-      return { inverter_model: String(defaultModel), lcd_theme: "3d" };
+      return { inverter_model: String(defaultModel), lcd_theme: "3d", lcd_season_mode: "auto", lcd_manual_season: "summer" };
     }
 
     static async getConfigElement() {
@@ -8803,6 +8829,14 @@ ${gridStyles}
       this.showEntity(this.config?.[key]);
     }
 
+    updateGenPictures(night, winter = false) {
+      for (const image of this.genPictures) {
+        const object = image.dataset.genPicture;
+        const picture = winter && object === "house" ? asset3d(`house_${night ? "night" : "day"}_winter`) : picture3d(object, night);
+        if (image.getAttribute("href") !== picture) image.setAttribute("href", picture);
+      }
+    }
+
     update() {
       if (!this.config) return;
       const states = this.hassData?.states ?? {};
@@ -8842,11 +8876,7 @@ ${gridStyles}
       const batteryPower = signed(watts(states[this.config.battery_power]), this.config.invert_battery === true);
       const batteryCharge = states[this.config.battery_soc];
       const batteryVoltage = socInVolts(batteryCharge) ? reading(batteryCharge) : null;
-      const night = states["sun.sun"]?.state === "below_horizon";
-      for (const image of this.genPictures) {
-        const picture = picture3d(image.dataset.genPicture, night);
-        if (image.getAttribute("href") !== picture) image.setAttribute("href", picture);
-      }
+      if (!landscape) this.updateGenPictures(states["sun.sun"]?.state === "below_horizon");
       this.screen.toggleAttribute("data-hide-gen-labels", this.config.hide_device_labels === true);
       const sources = homePowerSources(this.config).filter(source => source?.entity);
       const readings = sources.map(({ entity, sign }) => signed(watts(states[entity]), sign === "-"));
@@ -8909,8 +8939,6 @@ ${gridStyles}
       this.gauges.grid_inverter_power.element.toggleAttribute("data-gen-idle", !solisActive);
       this.gauges.grid_inverter_power.element.toggleAttribute("data-gen-generating", gridInverterPower > 0);
       this.genMicro.toggleAttribute("data-gen-generating", microPower > 0);
-      this.solisVegetation.toggleAttribute("hidden", solisActive);
-      this.microVegetation.toggleAttribute("hidden", showMicro);
       const sceneFlow = {
         solar: powers.pv_power > 0 ? powers.pv_power : null,
         grid: gridOff ? null : grid,
