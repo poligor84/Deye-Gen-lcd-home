@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.22";
+  const version = "GEN 3.7.23";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -558,8 +558,8 @@
     { name:"solar", points:[[80,112],[104,112],[104,190],[89,190]], radius:3.5 },
     { name:"grid", points:[[305,84],[291,89],[261,96],[261,111.25]], radius:4, arrowOnLastSegment:true },
     { name:"battery", points:[[247,142],[240,142],[240,174],[113,174],[113,203],[89,203]], radius:3.5 },
-    { name:"load", points:[[247,134],[231,134],[231,153],[163,153],[163,137]] },
-    { name:"gen-micro", points:[[209,120],[247,120]] },
+    { name:"load", points:[[247,134],[231,134],[231,153],[163,153],[163,115]] },
+    { name:"gen-micro", points:[[209,98],[230,98],[230,114],[247,114]] },
     { name:"gen-battery", points:[[89,218],[124,218],[124,227],[187.25,227]], clip:"gen-battery-edge" },
     { name:"gen-battery-left", points:[[89,218],[124,218],[124,227],[162.25,227]], clip:"gen-battery-left-edge" },
     { name:"gen-makeskyblue", points:[[220.5,217],[190.5,217]], clip:"gen-controller-edge" },
@@ -1078,7 +1078,7 @@
       ${icon === "hybrid" || icon === "grid-inverter" ? `<text class="inverter-label" x="0" y="-48" text-anchor="middle" ${textAttributes(pair(english, label))}>${label}</text>` : ""}
       <text class="scale" x="-46" y="46" text-anchor="middle">0</text>
       <text class="scale" x="47" y="46" text-anchor="middle" data-scale="">${defaultModel.toFixed(1)}</text>
-      <text class="value" x="0" y="46">—</text>
+      <text class="value" x="0" y="46">${gridInverter ? `<tspan data-gauge-number>—</tspan><tspan class="gen-inline-unit" dx="2" ${textAttributes(pair("kW", "кВт"))}>кВт</tspan>` : "—"}</text>
       <text class="unit" x="0" y="57" ${gridInverter ? textAttributes(pair("kW", "кВт")) : ""}>${gridInverter ? "кВт" : "KW"}</text>
     </g>`;
   }
@@ -1193,9 +1193,11 @@
 
   function genHomeMarkup() {
     const label = pair("Home", "Будинок");
+    const houseBounds = 'x="-39.324" y="-39.324" width="78.648" height="78.648"';
     return `<g class="gen-home" transform="translate(333 205) scale(1.14)" data-gen-home>
       ${gen2dIcon("house", 78.648, -39.324)}
-      <image class="gen-icon-fallback" x="-39.324" y="-39.324" width="78.648" height="78.648" href="${picture3d("house", false)}" data-gen-picture="house" aria-hidden="true"/>
+      <image class="gen-icon-fallback" ${houseBounds} href="${picture3d("house", false)}" data-gen-picture="house" aria-hidden="true"/>
+      <image class="gen-landscape-only" ${houseBounds} mask="url(#gen-porch-light)" data-gen-porch aria-hidden="true" hidden/>
       <g class="gen-house-smoke scene3d-anim" aria-hidden="true">${smoke3d(14, -28, false)}</g>
       <text class="gen-home-label" y="-39" text-anchor="middle" ${textAttributes(label)}>Будинок</text>
       <text class="gen-home-power" y="44" text-anchor="middle" lengthAdjust="spacingAndGlyphs" data-gen-home-power>—</text>
@@ -3633,44 +3635,50 @@
     .screen[data-gen-landscape] > :is(.wire:not([data-gen-scene-wire]),.ring3d,.status-text,.parallel) { display:none !important; }
     .screen[data-gen-landscape] > [data-open-about] { transform:translate(59px,-14px); }
     .screen[data-gen-landscape] > [data-open-about] .hit { cx:202px; cy:144px; r:14px; }
-    .screen[data-gen-landscape] [data-gauge="grid_inverter_power"] { transform:translate(151px,128px) scale(.76); }
+    .screen[data-gen-landscape] [data-gauge="grid_inverter_power"] { transform:translate(151px,106px) scale(.76); }
     .screen[data-gen-landscape] [data-gauge="grid_inverter_power"][data-gen-idle] { display:none; }
     .screen[data-gen-landscape] [data-gauge="grid_inverter_power"] :is(.hud-track,.hud-edge,.hud-glow,.hud-fill,.scale) { display:none !important; }
     .screen[data-gen-landscape] [data-gauge="grid_inverter_power"] .inverter-label { transform:translate(-10px,0); }
-    .screen[data-gen-landscape] [data-gauge="grid_inverter_power"] .value { transform:translate(-7px,0); }
-    :host([data-look="3d"][data-scene="scene"]) .screen[data-gen-landscape] [data-gauge="grid_inverter_power"] .unit { transform:translate(17px,-11px); }
+    .screen[data-gen-landscape]:has(.gen-micro:not([hidden])) [data-gauge="grid_inverter_power"] .inverter-label { transform:translate(-22px,0); }
+    .screen[data-gen-landscape] [data-gauge="grid_inverter_power"] .value { transform:translate(-2px,0); }
     .screen[data-gen-landscape] [data-gauge="grid_inverter_power"] [data-obj3d] { clip-path:url(#gen-solis-stand); }
-    .screen[data-gen-landscape] .gen-micro { transform:translate(200px,120px); }
+    .screen[data-gen-landscape] .gen-micro { transform:translate(200px,98px); }
+    .screen[data-gen-landscape] .gen-micro-label { translate:11px 0; }
     .screen[data-gen-landscape] .gen-makeskyblue { transform:translate(232px,212px); }
     .screen[data-gen-landscape] [data-gen-picture="battery"] { transform:translateY(5px); }
     .screen[data-gen-landscape] :is(.gen-battery-soc,[data-gen-voltage-backdrop]) { transform:translateY(6px); }
-    .screen[data-gen-landscape] [data-gen-battery-power] { transform:translateY(4px); }
     .screen[data-gen-landscape] .gen-battery-label { transform:translateY(-1px); }
-    .screen[data-gen-landscape] [data-gauge="grid_power"] :is(.value,.unit) { translate:0 -6px; }
+    .screen[data-gen-landscape] [data-gauge="grid_power"] .value { translate:0 -6px; }
+    .gen-inline-unit, .screen[data-gen-landscape] .gauge .unit { display:none; }
     :host([data-look="3d"][data-scene="scene"]) .screen[data-gen-landscape] .gauge .value {
       font-size:13px; fill:var(--gen-value,#ebf7f2) !important; stroke-width:.95px;
     }
-    :host([data-look="3d"][data-scene="scene"]) .screen[data-gen-landscape] .gauge .unit {
-      font-size:8px; fill:var(--gen-value,#ebf7f2) !important; stroke-width:.65px;
+    .screen[data-gen-landscape] .value:not([data-unavailable]) .gen-inline-unit {
+      display:inline; font-size:8px;
     }
     :host([data-look="3d"][data-scene="scene"]) .screen[data-gen-landscape] .gauge .scale { font-size:8px; opacity:.76; }
     :host([data-look="3d"][data-scene="scene"]) .screen[data-gen-landscape] :is(.gen-home-power,.gen-micro-power,.gen-battery-power,.gen-makeskyblue-power) {
       font-size:8.7px; fill:var(--gen-value,#ebf7f2); stroke-width:1px;
     }
-    :host([data-look="3d"][data-gen-winter]:not([data-night])) .screen[data-gen-landscape] :is(.gauge .value,.gauge .unit,.gauge .scale) {
+    :host([data-gen-winter]:not([data-night])) .screen[data-gen-landscape] .gauge .scale {
       stroke:#263b53; stroke-width:1.25px; opacity:1;
+    }
+    :host([data-gen-winter]:not([data-night])) .screen[data-gen-landscape]
+      :is(.gauge .value,.gen-home-power,.gen-micro-power,.gen-battery-power,.gen-makeskyblue-power,.gen-backup-reading) {
+      filter:url(#gen-winter-reading-shadow);
     }
     .screen[data-gen-landscape] :is([data-gauge="grid_power"],[data-gauge="grid_inverter_power"],.gen-micro,.gen-home) { --gen-value:var(--gen-blue); }
     .screen[data-gen-landscape] :is([data-gauge="pv_power"],[data-gauge="grid_inverter_power"][data-gen-generating],.gen-micro[data-gen-generating]),
     .screen[data-gen-landscape][data-grid-flow="export"] [data-gauge="grid_power"] { --gen-value:var(--gen-amber); }
     .screen[data-gen-landscape][data-gen-backup] .gen-home { --gen-value:var(--gen-backup); }
     .screen[data-gen-landscape] .gen-cabinets { pointer-events:none; filter:drop-shadow(1px 1px 1.2px #0a1e25); }
-    .screen[data-gen-landscape] .gen-avr-label { fill:#172a35; font-size:5.1px; font-weight:900; text-anchor:middle; }
+    .screen[data-gen-landscape] .gen-avr-label { fill:#172a35; font-size:6.4px; font-weight:900; text-anchor:middle;
+      paint-order:stroke; stroke:#f0eee7; stroke-width:1px; stroke-linejoin:round; }
     .screen[data-gen-landscape] .gen-backup-reading {
       fill:var(--gen-backup); font-size:6.6px; font-weight:750; text-anchor:middle;
       paint-order:stroke; stroke:#0b1d27; stroke-width:1.1px;
     }
-    .screen[data-gen-landscape][data-gen-backup] .gen-avr-label { fill:#ff4740; }
+    .screen[data-gen-landscape][data-gen-backup] .gen-avr-label { fill:#ff4740; stroke:#341a18; }
     .screen[data-gen-landscape] :is(.gen-grid-led,.gen-deye-led) { fill:#8f9698; }
     .screen[data-gen-landscape][data-grid-connection="on"] :is(.gen-grid-led,.gen-deye-led) { fill:#8dff9a; }
     .screen[data-gen-landscape][data-grid-connection="off"] :is(.gen-grid-led,.gen-deye-led) { fill:#f56b61; }
@@ -3678,6 +3686,7 @@
     :host([data-gen-winter]) .screen[data-gen-landscape] { --step-near:#dbdeeb; --step-far:#a9b8cc; }
     :host([data-gen-winter][data-night]) .screen[data-gen-landscape] { --step-near:#8997ae; --step-far:#4a5e7b; }
     :host([data-night]) .screen[data-gen-landscape] .gen-solis-body { filter:brightness(.62) saturate(.86); }
+    .screen[data-gen-landscape] [data-gen-unlit-house] { filter:brightness(.52) saturate(.70); }
     :host([data-night]) .screen[data-gen-landscape] .gen-deye-logo { filter:brightness(0) invert(1) drop-shadow(0 0 .4px #345671); }
     :host([data-look="3d"][data-scene="scene"]) .screen[data-gen-landscape] .top { fill:#122b39; }
     :host([data-look="3d"][data-scene="scene"][data-night]) .screen[data-gen-landscape] .top { fill:#e7f1fa; }
@@ -3706,11 +3715,16 @@
       0%, 79.999% { fill:#ff4740; filter:drop-shadow(0 0 1px #ff645a); }
       80%, 100% { fill:#701e1b; filter:none; }
     }
+    @keyframes gen-grid-led-cycle {
+      0%, 100% { fill:#f56b61; }
+      80% { fill:#641f1e; }
+    }
     @keyframes gen-deye-led-cycle {
       0%, 33.332% { fill:#93ff9d; filter:drop-shadow(0 0 .8px #a3ff9c); }
       33.333%, 100% { fill:#276b42; filter:none; }
     }
     @media (prefers-reduced-motion:no-preference) {
+      :host([data-motion="on"]) .screen[data-gen-landscape][data-grid-connection="off"] .gen-grid-led { animation:gen-grid-led-cycle 2.5s steps(1,end) infinite; }
       :host([data-motion="on"]) .screen[data-gen-backup] .gen-avr-label { animation:gen-avr-cycle 2.5s steps(1,end) infinite; }
       :host([data-motion="on"]) .screen[data-gen-landscape][data-grid-connection="on"] .gen-deye-led { animation:gen-deye-led-cycle 1.5s steps(1,end) var(--led-delay) infinite; }
     }
@@ -6319,6 +6333,18 @@ ${gridStyles}
             <clipPath id="gen-house-edge"><rect width="297.5" height="268"/></clipPath>
             <clipPath id="gen-solis-stand"><rect x="-37" y="1.6" width="74" height="31"/></clipPath>
             <clipPath id="gen-panel-glass"><polygon points="72.2,80.1 94.8,84.8 82,106.8 46.8,100.5 59.3,80"/></clipPath>
+            <filter id="gen-winter-reading-shadow" x="-45%" y="-115%" width="190%" height="330%">
+              <feMorphology in="SourceAlpha" operator="dilate" radius="2.5"/>
+              <feGaussianBlur stdDeviation="2.2" result="shadow"/>
+              <feFlood flood-color="#132538" flood-opacity=".86"/>
+              <feComposite in2="shadow" operator="in" result="tint"/>
+              <feMerge><feMergeNode in="tint"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <filter id="gen-porch-mask-edge"><feGaussianBlur stdDeviation=".009"/></filter>
+            <mask id="gen-porch-light" maskContentUnits="objectBoundingBox">
+              <polygon points=".27,.464 .34,.415 .435,.455 .45,.652 .475,.710 .395,.756 .227,.722 .255,.670"
+                fill="white" filter="url(#gen-porch-mask-edge)"/>
+            </mask>
             <linearGradient id="gen-panel-shine">
               <stop stop-color="#fff" stop-opacity="0"/><stop offset=".52" stop-color="#f5fdff" stop-opacity=".46"/>
               <stop offset="1" stop-color="#fff" stop-opacity="0"/>
@@ -6708,7 +6734,7 @@ ${gridStyles}
       this.gauges = Object.fromEntries(layout.map(({ key }) => {
         const element = select(`[data-gauge="${key}"]`);
         onActivate(element, () => this.openDetails(key));
-        return [key, { element, value: element.querySelector(".value"), fill: element.querySelector(".fill"), gloss: element.querySelector(".fill-gloss"), maximum: element.querySelector("[data-scale]") }];
+        return [key, { element, value: element.querySelector(".value"), number: element.querySelector("[data-gauge-number]"), fill: element.querySelector(".fill"), gloss: element.querySelector(".fill-gloss"), maximum: element.querySelector("[data-scale]") }];
       }));
     }
 
@@ -6920,6 +6946,9 @@ ${gridStyles}
 
     setVisualPreference(key, value) {
       if (!visualValues[key]?.includes(value)) return;
+      if (key === "lcd_season_mode" && value === "manual" && !visualValues.lcd_manual_season.includes(this.visualConfig().lcd_manual_season)) {
+        this.visualPreferences.lcd_manual_season = this.clockWinter ? "winter" : "summer";
+      }
       this.visualPreferences = { ...this.visualPreferences, [key]:value };
       this.saveVisualPreferences();
     }
@@ -7052,6 +7081,9 @@ ${gridStyles}
 
     renderAppearance() {
       const config = this.visualConfig(), t = this.t.bind(this);
+      if (!visualValues.lcd_manual_season.includes(config.lcd_manual_season)) {
+        config.lcd_manual_season = this.clockWinter ? "winter" : "summer";
+      }
       const icon = {
         light: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
         dark: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
@@ -7165,10 +7197,11 @@ ${gridStyles}
         const month = Number(parts.month);
         const dateWinter = month === 12 || month <= 2;
         const { lcd_season_mode, lcd_manual_season } = this.visualConfig();
-        const winter = lcd_season_mode === "manual" ? lcd_manual_season === "winter" : dateWinter;
+        const winter = lcd_season_mode === "manual" && visualValues.lcd_manual_season.includes(lcd_manual_season)
+          ? lcd_manual_season === "winter" : dateWinter;
         const minutes = hour * 60 + Number(parts.minute);
         const isNight = minutes >= (winter ? 22 * 60 + 30 : 23 * 60) || hour < (winter ? 5 : 4);
-        const phase = isNight ? "night" : winter && hour >= 17 ? "evening" : hour >= 13 ? "afternoon" : "day";
+        const phase = isNight ? "night" : hour >= (winter ? 17 : 21) ? "evening" : hour >= 13 ? "afternoon" : "day";
         const scene = this.dataset.look === "3d" && this.dataset.scene === "scene";
         this.toggleAttribute("data-heating-evening", hour >= 13 && (scene ? winter : dateWinter));
         if (force3d || this.clockWinter !== winter || this.clockScenePhase !== phase) {
@@ -8227,11 +8260,12 @@ ${gridStyles}
     getGaugeScale() { return this.scale; }
 
     setGauge(key, wattsValue, keepSmallReading = false) {
-      const { value, fill, gloss } = this.gauges[key];
+      const { value, number, fill, gloss } = this.gauges[key];
       const magnitude = Math.abs(wattsValue ?? 0);
       const fraction = magnitude < flowThreshold ? 0 : Math.min(magnitude / (this.getGaugeScale(key) * 1000), 1);
       const decimalSeparator = this.gridInverter ? this.t(".", ",") : ".";
-      value.textContent = formatPower(wattsValue, !this.gridInverter && keepSmallReading, decimalSeparator);
+      const reading = number ?? value;
+      reading.textContent = formatPower(wattsValue, !this.gridInverter && keepSmallReading, decimalSeparator);
       value.toggleAttribute("data-unavailable", wattsValue === null);
       if (this.gridInverter) value.toggleAttribute("data-zero-power", wattsValue === 0);
       const path = fraction === 0 ? "" : arc(0, fraction);
@@ -8596,7 +8630,7 @@ ${gridStyles}
       const sunNight = this.hassData?.states?.["sun.sun"]?.state === "below_horizon";
       let time = landscape ? this.clockScenePhase ?? "day" : sunNight ? "night" : "day";
       if (time === "afternoon" && (winter ? this.missingWinterAfternoon3d : this.missingAfternoon3d)) time = "day";
-      if (time === "evening" && this.missingWinterEvening3d) time = "night";
+      if (time === "evening" && winter && this.missingWinterEvening3d) time = "night";
       const night = time === "night" || time === "evening";
       const outage = Boolean(this.gridOff3d);
       if (!force && this.time3d === time && this.winter3d === winter && this.scene3d === scene && this.outage3d === outage) return;
@@ -8606,7 +8640,7 @@ ${gridStyles}
       this.outage3d = outage;
       this.toggleAttribute("data-night", night);
       this.toggleAttribute("data-gen-winter", winter);
-      if (landscape) this.updateGenPictures(night, winter);
+      if (landscape) this.updateGenPictures(night, winter, time === "night");
       for (const image of this.screen.querySelectorAll("[data-obj3d], [data-src3d], [data-scene3d]")) {
         // Only the pictures of the chosen view are requested: the scene, or a picture in every gauge.
         if (this.gridInverter && image.dataset.obj3d === "generator") continue;
@@ -8619,7 +8653,8 @@ ${gridStyles}
         }
         // 0.8.37 · No grid: the scene and the grid picture show the repair crew at the poles.
         if (image.hasAttribute("data-scene3d")) {
-          const sceneName = landscape ? `gen-scene${winter ? "-winter" : ""}_${time}` : `scene_${time}_summer${outage ? "_outage" : ""}`;
+          const backgroundTime = landscape && !winter && time === "evening" && this.missingSummerEvening3d ? "night" : time;
+          const sceneName = landscape ? `gen-scene${winter ? "-winter" : ""}_${backgroundTime}` : `scene_${time}_summer${outage ? "_outage" : ""}`;
           image.setAttribute("href", asset3d(sceneName));
         }
         else if (image.dataset.obj3d === "grid" && outage) image.setAttribute("href", asset3d(`grid_${night ? "night" : "day"}_summer_outage`));
@@ -8631,6 +8666,11 @@ ${gridStyles}
     missing3d(image) {
       if (this.missing3dFiles || this.dataset.look !== "3d") return;
       const file = image.getAttribute("href")?.split("?")[0].split("/").at(-1);
+      if (file === "3d-gen-scene_evening.webp") {
+        this.missingSummerEvening3d = true;
+        this.update3d(true);
+        return;
+      }
       if (file === "3d-gen-scene_afternoon.webp") {
         this.missingAfternoon3d = true;
         this.update3d();
@@ -8748,6 +8788,7 @@ ${gridStyles}
       this.gridRepairImage = this.screen.querySelector("[data-grid-repair]");
       const battery = this.shadowRoot.querySelector("[data-gen-battery]");
       this.genPictures = this.screen.querySelectorAll("[data-gen-picture]");
+      this.genPorch = this.screen.querySelector("[data-gen-porch]");
       this.genHomePower = this.screen.querySelector("[data-gen-home-power]");
       this.backupReading = this.screen.querySelector("[data-backup-reading]");
       this.genMicro = this.screen.querySelector("[data-gen-micro]");
@@ -8765,7 +8806,7 @@ ${gridStyles}
     }
 
     static getStubConfig() {
-      return { inverter_model: String(defaultModel), lcd_theme: "3d", lcd_season_mode: "auto", lcd_manual_season: "summer" };
+      return { inverter_model: String(defaultModel), lcd_theme: "3d", lcd_season_mode: "auto" };
     }
 
     static async getConfigElement() {
@@ -8831,10 +8872,20 @@ ${gridStyles}
       this.showEntity(this.config?.[key]);
     }
 
-    updateGenPictures(night, winter = false) {
+    updateGenPictures(night, winter = false, unlitHouse = false) {
+      this.genPorch.toggleAttribute("hidden", !unlitHouse);
+      if (unlitHouse) {
+        const porch = asset3d(`house_night_${winter ? "winter" : "summer"}`);
+        if (this.genPorch.getAttribute("href") !== porch) this.genPorch.setAttribute("href", porch);
+      }
       for (const image of this.genPictures) {
         const object = image.dataset.genPicture;
-        const picture = winter && object === "house" ? asset3d(`house_${night ? "night" : "day"}_winter`) : picture3d(object, night);
+        const unlit = object === "house" && unlitHouse;
+        const litNight = night && !unlit;
+        const picture = winter && object === "house"
+          ? asset3d(`house_${litNight ? "night" : "day"}_winter`)
+          : picture3d(object, litNight);
+        image.toggleAttribute("data-gen-unlit-house", unlit);
         if (image.getAttribute("href") !== picture) image.setAttribute("href", picture);
       }
     }
