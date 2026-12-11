@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.24";
+  const version = "GEN 3.7.25";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -3595,6 +3595,8 @@
       display:inline; font-size:8px;
     }
     :host([data-look="3d"][data-scene="scene"]) .screen[data-gen-landscape] .gauge .scale { font-size:8px; opacity:.76; }
+    /* The 0 / max numbers sit just under the arc ends, above the power reading. */
+    .screen[data-gen-landscape] .gauge .scale { transform:translateY(-16px); }
     :host([data-look="3d"][data-scene="scene"]) .screen[data-gen-landscape] :is(.gen-home-power,.gen-micro-power,.gen-battery-power,.gen-makeskyblue-power) {
       font-size:8.7px; fill:var(--gen-value,#ebf7f2); stroke-width:1px;
     }
