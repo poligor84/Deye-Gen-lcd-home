@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.25";
+  const version = "GEN 3.7.26";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -555,16 +555,16 @@
   ];
 
   const genSceneWires = [
-    { name:"solar", points:[[80,112],[104,112],[104,190],[89,190]], radius:3.5 },
-    { name:"grid", points:[[305,84],[291,89],[261,96],[261,111.25]], radius:4, arrowOnLastSegment:true },
-    { name:"battery", points:[[247,142],[240,142],[240,174],[113,174],[113,203],[89,203]], radius:3.5 },
+    { name:"solar", points:[[80,112],[104,112],[104,190],[90.2,190]], radius:3.5, dashToEnd:true },
+    { name:"grid", points:[[352.2,71.6],[347.3,75.3],[342.3,78.2],[337.3,80.2],[332.4,81.5],[327.3,81.9],[322.3,81.5],[317.3,80.2],[312.2,78.2],[305,84],[291,89],[261,96],[261,111.25]], radius:4, arrowOnLastSegment:true },
+    { name:"battery", points:[[247,142],[240,142],[240,174],[113,174],[113,203],[90.2,203]], radius:3.5, dashToEnd:true },
     { name:"load", points:[[247,134],[231,134],[231,153],[163,153],[163,115]] },
     { name:"gen-micro", points:[[209,121],[247,121]] },
-    { name:"gen-battery", points:[[89,218],[124,218],[124,227],[187.25,227]], clip:"gen-battery-edge" },
-    { name:"gen-battery-left", points:[[89,218],[124,218],[124,227],[162.25,227]], clip:"gen-battery-left-edge" },
+    { name:"gen-battery", points:[[90.2,218],[124,218],[124,227],[187.25,227]], clip:"gen-battery-edge" },
+    { name:"gen-battery-left", points:[[90.2,218],[124,218],[124,227],[162.25,227]], clip:"gen-battery-left-edge" },
     { name:"gen-makeskyblue", points:[[220.5,217],[190.5,217]], clip:"gen-controller-edge" },
     { name:"gen-home", points:[[275,140],[283,140],[283,214],[297.5,214]], clip:"gen-house-edge" },
-    { name:"gen-backup-in", points:[[89,208],[118,208],[118,166],[253,166]] },
+    { name:"gen-backup-in", points:[[90.2,208],[118,208],[118,166],[253,166]] },
     { name:"gen-backup-out", points:[[269,166],[279,166],[279,214],[297.5,214]], clip:"gen-house-edge" },
   ].map(wire => ({ ...wire, name:`scene-${wire.name}` }));
 
@@ -579,6 +579,28 @@
       };
       return `L${inset(points[index - 1])}Q${point.join(" ")} ${inset(points[index + 1])}`;
     }).join("");
+  }
+
+  // Length of a roundedRoute path: straight parts plus the quadratic corners, sampled.
+  function routeLength(points, radius) {
+    const d = path => path.slice(1).reduce((sum, point, i) => sum + Math.hypot(point[0] - path[i][0], point[1] - path[i][1]), 0);
+    if (!radius) return d(points);
+    const route = [points[0]];
+    for (let index = 1; index < points.length - 1; index++) {
+      const point = points[index];
+      const inset = neighbor => {
+        const distance = Math.hypot(neighbor[0] - point[0], neighbor[1] - point[1]);
+        const fraction = Math.min(radius, distance / 2) / distance;
+        return point.map((value, axis) => value + (neighbor[axis] - value) * fraction);
+      };
+      const a = inset(points[index - 1]), b = inset(points[index + 1]);
+      for (let k = 0; k <= 16; k++) {
+        const t = k / 16;
+        route.push([0, 1].map(axis => (1 - t) ** 2 * a[axis] + 2 * (1 - t) * t * point[axis] + t * t * b[axis]));
+      }
+    }
+    route.push(points.at(-1));
+    return d(route);
   }
 
   const batterySocField = { key: "soc", label: "Заряд АКБ", unit: "%" };
@@ -1117,7 +1139,7 @@
     </g>`;
   }
 
-  function wire({ name, from, bendX, via, to, points, radius, clip, arrowOnLastSegment, hidden = false }, gridInverter) {
+  function wire({ name, from, bendX, via, to, points, radius, clip, arrowOnLastSegment, dashToEnd, hidden = false }, gridInverter) {
     const path = points ? roundedRoute(points, radius) : via
       ? `M${from.join(" ")}L${via.join(" ")}L${to.join(" ")}`
       : `M${from.join(" ")}H${bendX}V${to[1]}H${to[0]}`;
@@ -1126,12 +1148,14 @@
       return `<g transform="rotate(${angle} ${point.join(" ")})">${flowArrows(point, point[0] - 1, direction)}</g>`;
     };
     const endsAtHouse = clip === "gen-house-edge";
+    // A line that ends at the Deye cabinet: shift the dashes so the last dash just touches the cabinet edge.
+    const dashStyle = dashToEnd && points ? ` style="stroke-dashoffset:${((2.3 - routeLength(points, radius) % 4.65 + 4.65) % 4.65).toFixed(2)}"` : "";
     const arrows = points ? "" : via
       ? arrowAt(to, via, "forward") + arrowAt(from, via, "backward")
       : flowArrows(to, bendX, "forward") + flowArrows(from, bendX, "backward");
     return `<g class="wire" data-wire="${name}" data-flow="off"${points ? " data-gen-scene-wire" : ""}${clip ? ` clip-path="url(#${clip})"` : ""}${hidden ? " hidden" : ""}>
-      ${gridInverter ? `<path class="gen-wire-outline" d="${path}" aria-hidden="true"/>` : ""}
-      <path class="wire-track" d="${path}"/>
+      ${gridInverter ? `<path class="gen-wire-outline" d="${path}"${dashStyle} aria-hidden="true"/>` : ""}
+      <path class="wire-track" d="${path}"${dashStyle}/>
       ${endsAtHouse ? '<path class="gen-wire-terminal" d="M294.5 214H297.5"/>' : ""}
       ${gridInverter ? "" : arrows}
       <circle class="classic-only dot forward" r="2.8"><animateMotion dur="2s" path="${path}" repeatCount="indefinite"/></circle>
@@ -3581,6 +3605,9 @@
     .screen[data-gen-landscape] [data-gauge="grid_inverter_power"] .value { transform:translate(-2px,0); }
     .screen[data-gen-landscape] [data-gauge="grid_inverter_power"] [data-obj3d] { clip-path:url(#gen-solis-stand); }
     .screen[data-gen-landscape] .gen-micro { transform:translate(200px,114px); }
+    .screen[data-gen-landscape] .gen-micro image { clip-path:url(#gen-micro-no-cable); }
+    .gen-pole-wire { fill:none; stroke:#4f5a63; stroke-width:.55; stroke-linecap:round; opacity:.85; }
+    :host([data-night]) .gen-pole-wire { stroke:#8796a8; opacity:.6; }
     .screen[data-gen-landscape] .gen-micro-label { translate:11px 0; }
     .screen[data-gen-landscape] .gen-makeskyblue { transform:translate(232px,212px); }
     .screen[data-gen-landscape] [data-gen-picture="battery"] { transform:translateY(5px); }
@@ -6271,6 +6298,7 @@ ${gridStyles}
             <clipPath id="gen-battery-left-edge"><rect width="162.25" height="268"/></clipPath>
             <clipPath id="gen-controller-edge"><rect x="190.5" width="30" height="268"/></clipPath>
             <clipPath id="gen-house-edge"><rect width="297.5" height="268"/></clipPath>
+            <clipPath id="gen-micro-no-cable" clipPathUnits="objectBoundingBox"><path d="M0 0H1V.5H.719V.727H.668V1H0Z"/></clipPath>
             <clipPath id="gen-solis-stand"><rect x="-37" y="1.6" width="74" height="31"/></clipPath>
             <clipPath id="gen-panel-glass"><polygon points="72.2,80.1 94.8,84.8 82,106.8 46.8,100.5 59.3,80"/></clipPath>
             <filter id="gen-winter-reading-shadow" x="-45%" y="-115%" width="190%" height="330%">
@@ -6301,6 +6329,7 @@ ${gridStyles}
               </g>
               <path d="M313 225L321 228L317 231L310 230Z" fill="url(#gen-house-step)" opacity=".65"/>
             </g>` : ""}
+            ${gridInverter ? `<path class="gen-landscape-only gen-pole-wire" d="M352.2 71.6Q332.5 88 312.2 78.2" aria-hidden="true"/>` : ""}
             ${poleWires("pole_scene_", sceneGridWires, scenePoint, .7)}
             ${gridInverter ? `<g class="gen-grid-repair">
               <g class="gen-repair-night-light gen-repair-spill">
