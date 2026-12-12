@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.30";
+  const version = "GEN 3.7.31";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -3765,7 +3765,8 @@
     :host([data-gen-winter]) .screen[data-gen-landscape] { --step-near:#dbdeeb; --step-far:#a9b8cc; }
     :host([data-gen-winter][data-night]) .screen[data-gen-landscape] { --step-near:#8997ae; --step-far:#4a5e7b; }
     :host([data-night]) .screen[data-gen-landscape] .gen-solis-body { filter:brightness(.62) saturate(.86); }
-    .screen[data-gen-landscape] [data-gen-unlit-house] { filter:brightness(.52) saturate(.70); }
+    /* An SVG filter, because Safari ignores CSS filter functions on SVG images. */
+    .screen[data-gen-landscape] [data-gen-unlit-house] { filter:url(#gen-house-dim); }
     :host([data-night]) .screen[data-gen-landscape] .gen-deye-logo { filter:brightness(0) invert(1) drop-shadow(0 0 .4px #345671); }
     :host([data-look="3d"][data-scene="scene"]) .screen[data-gen-landscape] .top { fill:#122b39; }
     :host([data-look="3d"][data-scene="scene"][data-night]) .screen[data-gen-landscape] .top { fill:#e7f1fa; }
@@ -6423,6 +6424,9 @@ ${gridStyles}
               <feComposite in2="shadow" operator="in" result="tint"/>
               <feMerge><feMergeNode in="tint"/><feMergeNode in="SourceGraphic"/></feMerge>
             </filter>
+            <filter id="gen-house-dim" color-interpolation-filters="sRGB">
+              <feColorMatrix type="matrix" values=".3973 .1115 .0112 0 0  .0332 .4755 .0112 0 0  .0332 .1115 .3752 0 0  0 0 0 1 0"/>
+            </filter>
             <filter id="gen-porch-mask-edge"><feGaussianBlur stdDeviation=".009"/></filter>
             <mask id="gen-porch-light" maskContentUnits="objectBoundingBox">
               <polygon points=".27,.464 .34,.415 .435,.455 .45,.652 .475,.710 .395,.756 .227,.722 .255,.670"
@@ -8883,7 +8887,8 @@ ${gridStyles}
     }
 
     updateAlert(states) {
-      const kind = Object.keys(genAlertKinds).find(name => states[this.config[genAlertKinds[name].key]]?.state === "on");
+      const kind = this.config.hide_air_alert === true ? undefined
+        : Object.keys(genAlertKinds).find(name => states[this.config[genAlertKinds[name].key]]?.state === "on");
       const skyKind = kind === "drone" || kind === "missile" ? kind : "";
       this.genSky.toggleAttribute("hidden", !skyKind);
       if (skyKind) this.genSky.dataset.kind = skyKind; else delete this.genSky.dataset.kind;
@@ -8950,6 +8955,7 @@ ${gridStyles}
         { key: "alert_missile", label: "Тривога: ракети (червона плашка)", english: "Alert: missiles (red badge)", selector: { entity: { domain: "binary_sensor" } } },
         { key: "alert_drone", label: "Тривога: дрони (жовта плашка)", english: "Alert: drones (yellow badge)", selector: { entity: { domain: "binary_sensor" } } },
         { key: "alert_air", label: "Тривога: загальна (оранжева плашка)", english: "Alert: any type (orange badge)", selector: { entity: { domain: "binary_sensor" } } },
+        { key: "hide_air_alert", label: "Приховати тривогу (плашку, маячок, дрони й ракети)", english: "Hide air alert (badge, beacon, drones and missiles)", selector: { boolean: {} } },
       ];
       const labels = Object.fromEntries(fields.map(({ key, label, english }) => [key, pair(english, label)]));
       return {
