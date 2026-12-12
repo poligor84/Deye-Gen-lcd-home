@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.28";
+  const version = "GEN 3.7.29";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -1234,7 +1234,7 @@
         </g>
         <text class="gen-alert-word" y="3.6" lengthAdjust="spacingAndGlyphs" data-gen-alert-word></text>
       </g>
-      <g class="gen-landscape-only gen-alert-beacon" transform="translate(338.4 176.8)" aria-hidden="true">
+      <g class="gen-landscape-only gen-alert-beacon" transform="translate(333 178) scale(.9)" aria-hidden="true">
         <defs>
           <radialGradient id="gen-alert-halo"><stop class="gen-alert-glow-stop" offset="0" stop-opacity=".85"/><stop class="gen-alert-glow-stop" offset=".45" stop-opacity=".35"/><stop class="gen-alert-glow-stop" offset="1" stop-opacity="0"/></radialGradient>
           <linearGradient id="gen-alert-dome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop class="gen-alert-fill-stop" offset=".45"/><stop class="gen-alert-fill-stop" offset="1"/></linearGradient>
