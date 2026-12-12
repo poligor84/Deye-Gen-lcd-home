@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.29";
+  const version = "GEN 3.7.30";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -1215,6 +1215,52 @@
     </g>`;
   }
 
+  // Air alert silhouettes: shaheds on a yellow alert, missiles on a red one. They cross the sky behind the devices.
+  const genSkyShahed = `<g class="gen-sky-3d">
+      <g transform="scale(1 .42) skewX(-32)">
+        <path d="M6.2,-1.5 L-7.2,-10.6 L-7.9,-9.6 L-7.1,-2.2 L-8.6,-1.3 L-8.6,0 L6.6,0 Z" fill="url(#gen-sky-wing-lit)"/>
+        <path d="M6.2,1.5 L-7.2,10.6 L-7.9,9.6 L-7.1,2.2 L-8.6,1.3 L-8.6,0 L6.6,0 Z" fill="url(#gen-sky-wing-shade)"/>
+        <path d="M-8.4,0 L6.2,0" stroke="#8d969f" stroke-width=".9" stroke-linecap="round" opacity=".85"/>
+      </g>
+      <path d="M-8.4,.4 Q-1,1.9 6.4,.9 L6.4,-.2 Q-1,.5 -8.4,-.4 Z" fill="#262c32"/>
+      <ellipse cx="7.3" cy=".2" rx="2.9" ry="1.25" fill="url(#gen-sky-nose)"/>
+      <path d="M-1.4,-4.45 l.5,-2.6 l1.1,0 l.2,2.6 z" fill="#59626b"/>
+      <path d="M-13.5,4.45 l.6,-3.2 l1.3,0 l.3,3.2 z" fill="#2a3036"/>
+      <ellipse cx="-9" cy="0" rx=".4" ry="2.2" fill="#c8d0d6" opacity=".35"/></g>`;
+  const genSkyMissile = `<path class="gen-sky-trail" d="M-9,0 C-20,-2.6 -34,-1.6 -48,0 C-34,1.6 -20,2.6 -9,0Z" fill="url(#gen-sky-fire)"/>
+      <path d="M-30,0 C-45,-3.4 -62,-2.2 -80,0 C-62,2.2 -45,3.4 -30,0Z" fill="url(#gen-sky-smoke)"/>
+      <g class="gen-sky-3d">
+      <path d="M-10,-1.3 L-12.6,-4.2 L-7.6,-1.3 Z M1,-1.3 l-1.6,-2.4 l3.2,2.4z" fill="#6c757e"/>
+      <path d="M-10,-1.3 H7 Q11,-1.3 12.6,0 Q11,1.3 7,1.3 H-10 Z" fill="url(#gen-sky-hull)"/>
+      <path d="M-10,1.3 L-12.6,4.2 L-7.6,1.3 Z M1,1.3 l-1.6,2.4 l3.2,-2.4z" fill="#252a30"/>
+      <path d="M-9,-.55 H8.5" stroke="#eef2f5" stroke-width=".35" stroke-linecap="round" opacity=".7"/></g>
+      <ellipse cx="-10.6" cy="0" rx="1.8" ry="1.1" fill="#ffe27a"/>`;
+
+  function genSkyMarkup(layout, extraClass = "") {
+    const { drone, missile, width } = layout;
+    // Each silhouette enters beyond the left edge and leaves beyond the right one, along its own heading.
+    const item = (kind, [x, y, scale, angle], index) => {
+      const slope = Math.tan(angle * Math.PI / 180), margin = 30 * scale + (kind === "missile" ? 80 * scale : 0);
+      const x0 = -(x + 30 * scale), x1 = width + margin - x;
+      const duration = kind === "drone" ? (x1 - x0) / (width / 26) + index * 4 : (x1 - x0) / (width / 4.5) * 2.2 + index * 1.5;
+      const delay = kind === "drone" ? -duration * (index + 1) / 3.4 : -duration * index / 2 - 1;
+      const path = `--x0:${x0.toFixed(1)}px;--y0:${(x0 * slope).toFixed(1)}px;--x1:${x1.toFixed(1)}px;--y1:${(x1 * slope).toFixed(1)}px;--dur:${duration.toFixed(1)}s;--delay:${delay.toFixed(1)}s`;
+      return `<g class="gen-sky-fly${kind === "missile" ? " gen-sky-burst" : ""}" style="${path}"><g transform="translate(${x} ${y}) rotate(${angle}) scale(${scale})">${kind === "drone" ? genSkyShahed : genSkyMissile}</g></g>`;
+    };
+    return `<g class="${extraClass}"><g class="gen-sky" aria-hidden="true" pointer-events="none" data-gen-sky hidden>
+      <defs>
+        <linearGradient id="gen-sky-fire" x1="1" x2="0"><stop offset="0" stop-color="#fff3b0"/><stop offset=".25" stop-color="#ffb02e"/><stop offset=".6" stop-color="#ff5a1f" stop-opacity=".7"/><stop offset="1" stop-color="#ff3d00" stop-opacity="0"/></linearGradient>
+        <linearGradient id="gen-sky-wing-lit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a636d"/><stop offset="1" stop-color="#2b3138"/></linearGradient>
+        <linearGradient id="gen-sky-wing-shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#20252b"/><stop offset="1" stop-color="#0e1114"/></linearGradient>
+        <radialGradient id="gen-sky-nose" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#a7b0b8"/><stop offset=".45" stop-color="#3b434b"/><stop offset="1" stop-color="#14181c"/></radialGradient>
+        <linearGradient id="gen-sky-hull" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7d868f"/><stop offset=".35" stop-color="#c3cad0"/><stop offset=".6" stop-color="#5a636c"/><stop offset="1" stop-color="#1e2328"/></linearGradient>
+        <linearGradient id="gen-sky-smoke" x1="1" x2="0"><stop offset="0" stop-color="#9aa3ab" stop-opacity=".55"/><stop offset="1" stop-color="#9aa3ab" stop-opacity="0"/></linearGradient>
+      </defs>
+      <g class="gen-sky-drones">${drone.map((place, index) => item("drone", place, index)).join("")}</g>
+      <g class="gen-sky-missiles">${missile.map((place, index) => item("missile", place, index)).join("")}</g>
+    </g></g>`;
+  }
+
   const genAlertKinds = {
     missile: { key: "alert_missile", word: pair("MISSILES", "РАКЕТИ"), width: 66 },
     drone: { key: "alert_drone", word: pair("DRONES", "ДРОНИ"), width: 62 },
@@ -2306,6 +2352,23 @@
     .gen-alert-siren .gen-alert-wave { fill:none; stroke:var(--alert-ink); stroke-width:1.7px; stroke-linecap:round; }
     .gen-alert-word { fill:var(--alert-ink); font:800 10px Roboto,Arial,sans-serif; pointer-events:none; }
     @keyframes gen-alert-blink { 50% { opacity:.55; } }
+    .gen-sky-3d { filter:drop-shadow(0 .6px .6px rgba(0,0,0,.45)); }
+    .gen-sky:not([data-kind="drone"]) .gen-sky-drones, .gen-sky:not([data-kind="missile"]) .gen-sky-missiles { display:none; }
+    .gen-sky-trail { transform-box:fill-box; transform-origin:right center; }
+    @media (prefers-reduced-motion:no-preference) {
+      :host([data-motion="on"]) .gen-sky-fly { animation:gen-sky-fly var(--dur) linear var(--delay) infinite; }
+      :host([data-motion="on"]) .gen-sky-trail { animation:gen-sky-flicker .25s steps(2) infinite; }
+    }
+    :host([data-motion="on"]) .gen-sky-burst { animation-name:gen-sky-burst; }
+    @keyframes gen-sky-burst {
+      from { translate:var(--x0) var(--y0); }
+      45%, to { translate:var(--x1) var(--y1); }
+    }
+    @keyframes gen-sky-fly {
+      from { translate:var(--x0) var(--y0); }
+      to { translate:var(--x1) var(--y1); }
+    }
+    @keyframes gen-sky-flicker { 50% { scale:.85 1; } }
     .gen-alert-glow-stop { stop-color:var(--alert-glow); }
     .gen-alert-fill-stop { stop-color:var(--alert-fill); }
     .gen-alert-halo { animation:gen-alert-flash 1.2s ease-in-out infinite; }
@@ -3731,16 +3794,19 @@
       0%, 79.999% { fill:#ff4740; filter:drop-shadow(0 0 1px #ff645a); }
       80%, 100% { fill:#701e1b; filter:none; }
     }
+    .gen-grid-lens { fill:#28373f; stroke:#152129; stroke-width:.45; }
+    .screen[data-gen-landscape] .gen-grid-led { fill:var(--grid-ring-color, #9aa7a0); filter:drop-shadow(0 0 1px var(--grid-ring-color, #9aa7a0)); }
+    .gen-grid-lamps > g:nth-child(2) { --led-delay:-1.2s; }
     @keyframes gen-grid-led-cycle {
-      0%, 100% { fill:#f56b61; }
-      80% { fill:#641f1e; }
+      0%, 42%, 100% { opacity:1; }
+      50%, 92% { opacity:.16; }
     }
     @keyframes gen-deye-led-cycle {
       0%, 33.332% { fill:#93ff9d; filter:drop-shadow(0 0 .8px #a3ff9c); }
       33.333%, 100% { fill:#276b42; filter:none; }
     }
     @media (prefers-reduced-motion:no-preference) {
-      :host([data-motion="on"]) .screen[data-gen-landscape][data-grid-connection="off"] .gen-grid-led { animation:gen-grid-led-cycle 2.5s steps(1,end) infinite; }
+      :host([data-motion="on"]) .screen[data-gen-landscape]:is([data-grid-connection="on"],[data-grid-connection="off"]) .gen-grid-led { animation:gen-grid-led-cycle 2.4s ease-in-out var(--led-delay, 0s) infinite; }
       :host([data-motion="on"]) .screen[data-gen-backup] .gen-avr-label { animation:gen-avr-cycle 2.5s steps(1,end) infinite; }
       :host([data-motion="on"]) .screen[data-gen-landscape][data-grid-connection="on"] .gen-deye-led { animation:gen-deye-led-cycle 1.5s steps(1,end) var(--led-delay) infinite; }
     }
@@ -6441,7 +6507,12 @@ ${gridStyles}
           ${wires.map(layout => wire(layout, gridInverter)).join("")}
           ${gridInverter ? `<g class="gen-landscape-only gen-cabinets" aria-hidden="true">
             <image href="${asset3d("wide-rsha")}" x="247" y="110" width="28" height="40"/>
-            <circle class="gen-grid-led" cx="271.35" cy="115.7" r="2" stroke="#193b33" stroke-width=".7"/>
+            <g class="gen-grid-lamps">
+              ${[[253.27, 123.58], [260.27, 123.68]].map(([x, y]) => `<g transform="translate(${x} ${y}) scale(.5185)">
+                <rect class="gen-grid-lens" x="-3.1" y="-1.45" width="6.2" height="2.9" rx=".65"/>
+                <rect class="gen-grid-led" x="-2.7" y="-.95" width="5.4" height="1.9" rx=".35"/>
+              </g>`).join("")}
+            </g>
             <image href="${asset3d("wide-avr")}" x="253" y="155" width="16" height="22"/>
             <text class="gen-avr-label" x="261" y="164.3">АВР</text>
             <text class="gen-backup-reading" x="202" y="162" data-backup-reading hidden></text>
@@ -6463,6 +6534,7 @@ ${gridStyles}
             <title ${textAttributes(centerLabel)}>${centerLabel.uk}</title>
             <circle class="hit" cx="202" cy="142" r="28" fill="transparent"/>
           </g>
+          ${gridInverter ? genSkyMarkup({ drone:[[20, 52, .85, -2], [20, 44, .72, -2], [20, 64, .6, -2]], missile:[[20, 70, .9, -6], [20, 58, .78, -4]], width:400 }, "gen-landscape-only") : ""}
           ${layout.map(item => gauge(item, gridInverter)).join("")}
           ${gridInverter ? genHomeMarkup() + genMicroMarkup() + genBatteryMarkup() + makeSkyBlueMarkup() + genAlertMarkup() : ""}
           ${generatorMarkup()}
@@ -8806,11 +8878,15 @@ ${gridStyles}
       this.genAlertPill = this.genAlert.querySelector(".gen-alert-pill");
       this.genAlertSiren = this.genAlert.querySelector(".gen-alert-siren");
       this.genAlertWord = this.genAlert.querySelector("[data-gen-alert-word]");
+      this.genSky = this.screen.querySelector("[data-gen-sky]");
       onActivate(this.genAlert, () => this.showEntity(this.config?.[genAlertKinds[this.genAlert.dataset.kind]?.key]));
     }
 
     updateAlert(states) {
       const kind = Object.keys(genAlertKinds).find(name => states[this.config[genAlertKinds[name].key]]?.state === "on");
+      const skyKind = kind === "drone" || kind === "missile" ? kind : "";
+      this.genSky.toggleAttribute("hidden", !skyKind);
+      if (skyKind) this.genSky.dataset.kind = skyKind; else delete this.genSky.dataset.kind;
       this.genAlert.toggleAttribute("hidden", !kind);
       if (!kind) { delete this.genAlert.dataset.kind; return; }
       const { word, width } = genAlertKinds[kind];
