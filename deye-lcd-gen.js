@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.31";
+  const version = "GEN 3.7.32";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -1236,6 +1236,50 @@
       <path d="M-9,-.55 H8.5" stroke="#eef2f5" stroke-width=".35" stroke-linecap="round" opacity=".7"/></g>
       <ellipse cx="-10.6" cy="0" rx="1.8" ry="1.1" fill="#ffe27a"/>`;
 
+  // Winter night: moonlight path on the ice straight under the moon of the landscape picture:
+  // a soft column of light, fine glints along the ice and a few twinkling sparkles.
+  function genMoonPathMarkup({ x, top, bottom, spread, id }) {
+    let seed = 11;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const gauss = () => (random() + random() + random() - 1.5) / 1.5;
+    const span = bottom - top;
+    const half = depth => spread * (.2 + depth * .48);
+    const glints = [], sparkles = [];
+    for (let index = 0; index < 90; index++) {
+      const depth = random(), y = top + .6 + depth * (span - 1.6);
+      const cx = x + gauss() * half(depth);
+      const length = (.7 + random() * 2.2) * (.6 + depth * .9);
+      const edge = Math.abs(cx - x) / half(depth);
+      glints.push(`<ellipse cx="${cx.toFixed(2)}" cy="${y.toFixed(2)}" rx="${length.toFixed(2)}" ry="${(.1 + depth * .14).toFixed(2)}" opacity="${Math.max(.12, .6 - edge * .35 + random() * .2).toFixed(2)}"/>`);
+    }
+    for (let index = 0; index < 16; index++) {
+      const depth = random(), y = top + 2 + depth * (span - 4);
+      const cx = x + gauss() * half(depth) * .8;
+      sparkles.push(`<circle cx="${cx.toFixed(2)}" cy="${y.toFixed(2)}" r="${(.2 + depth * .22).toFixed(2)}" style="animation-delay:${(random() * -4).toFixed(2)}s;animation-duration:${(2.4 + random() * 2.4).toFixed(2)}s"/>`);
+    }
+    const column = `M${x - spread * .2} ${top} L${x + spread * .2} ${top} L${x + spread * .62} ${bottom} L${x - spread * .62} ${bottom}Z`;
+    return `<g class="gen-landscape-only" aria-hidden="true" pointer-events="none"><g class="gen-moon-path" data-gen-moon-path>
+      <defs>
+        <linearGradient id="${id}-fade" gradientUnits="userSpaceOnUse" x1="0" y1="${top}" x2="0" y2="${bottom}">
+          <stop offset="0" stop-color="#fff" stop-opacity=".25"/><stop offset=".05" stop-color="#fff" stop-opacity=".95"/>
+          <stop offset=".84" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+        </linearGradient>
+        <mask id="${id}-mask" maskUnits="userSpaceOnUse" x="0" y="${top - 2}" width="400" height="${span + 4}">
+          <rect x="0" y="${top}" width="400" height="${span}" fill="url(#${id}-fade)"/>
+        </mask>
+        <linearGradient id="${id}-column" x1="0" x2="1"><stop offset="0" stop-color="#cfdcff" stop-opacity="0"/><stop offset=".5" stop-color="#e6eeff" stop-opacity=".58"/><stop offset="1" stop-color="#cfdcff" stop-opacity="0"/></linearGradient>
+        <filter id="${id}-haze" x="-50%" y="-20%" width="200%" height="140%"><feGaussianBlur stdDeviation="1.1 .6"/></filter>
+        <filter id="${id}-soft" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation=".16"/></filter>
+        <filter id="${id}-glow" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation=".35" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+      <g mask="url(#${id}-mask)">
+        <path d="${column}" fill="url(#${id}-column)" filter="url(#${id}-haze)"/>
+        <g class="gen-moon-glints" filter="url(#${id}-soft)">${glints.join("")}</g>
+        <g class="gen-moon-sparkles" filter="url(#${id}-glow)">${sparkles.join("")}</g>
+      </g>
+    </g></g>`;
+  }
+
   function genSkyMarkup(layout, extraClass = "") {
     const { drone, missile, width } = layout;
     // Each silhouette enters beyond the left edge and leaves beyond the right one, along its own heading.
@@ -2352,6 +2396,14 @@
     .gen-alert-siren .gen-alert-wave { fill:none; stroke:var(--alert-ink); stroke-width:1.7px; stroke-linecap:round; }
     .gen-alert-word { fill:var(--alert-ink); font:800 10px Roboto,Arial,sans-serif; pointer-events:none; }
     @keyframes gen-alert-blink { 50% { opacity:.55; } }
+    .gen-moon-path { display:none; }
+    :host([data-gen-winter][data-night]) .gen-moon-path { display:inline; }
+    .gen-moon-glints ellipse { fill:#eef3ff; }
+    .gen-moon-sparkles circle { fill:#fff; opacity:.25; }
+    @media (prefers-reduced-motion:no-preference) {
+      :host([data-motion="on"]) .gen-moon-sparkles circle { animation:gen-moon-twinkle 3s ease-in-out infinite; }
+    }
+    @keyframes gen-moon-twinkle { 0%, 100% { opacity:.1; } 50% { opacity:1; } }
     .gen-sky-3d { filter:drop-shadow(0 .6px .6px rgba(0,0,0,.45)); }
     .gen-sky:not([data-kind="drone"]) .gen-sky-drones, .gen-sky:not([data-kind="missile"]) .gen-sky-missiles { display:none; }
     .gen-sky-trail { transform-box:fill-box; transform-origin:right center; }
@@ -6538,6 +6590,7 @@ ${gridStyles}
             <title ${textAttributes(centerLabel)}>${centerLabel.uk}</title>
             <circle class="hit" cx="202" cy="142" r="28" fill="transparent"/>
           </g>
+          ${gridInverter ? genMoonPathMarkup({ x:143.4, top:86.9, bottom:108.6, spread:13, id:"gen-moon" }) : ""}
           ${gridInverter ? genSkyMarkup({ drone:[[20, 52, .85, -2], [20, 44, .72, -2], [20, 64, .6, -2]], missile:[[20, 70, .9, -6], [20, 58, .78, -4]], width:400 }, "gen-landscape-only") : ""}
           ${layout.map(item => gauge(item, gridInverter)).join("")}
           ${gridInverter ? genHomeMarkup() + genMicroMarkup() + genBatteryMarkup() + makeSkyBlueMarkup() + genAlertMarkup() : ""}
