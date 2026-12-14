@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.33";
+  const version = "GEN 3.7.34";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -22,9 +22,19 @@
     { value: "3d", label: "3D" },
   ];
   const manualAppearances = ["light", "dark"];
+  // GEN landscape: when the evening picture changes to the night one, every 30 minutes up to 01:00.
+  function nightTimes(from) {
+    const times = [];
+    for (let minutes = from; minutes <= 25 * 60; minutes += 30) times.push(`${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`);
+    return times;
+  }
+  const nightDefaults = { lcd_night_winter:"22:30", lcd_night_summer:"23:00" };
+  // "00:30" after midnight counts as 24:30, so the evening keeps going until then.
+  const nightStartMinutes = time => { const [hour, minute] = time.split(":").map(Number); return (hour < 12 ? hour + 24 : hour) * 60 + minute; };
   const visualValues = { lcd_scene3d:["scene","separate"], lcd_motion:["on","off"], lcd_theme:["classic","technika","3d"], lcd_palette:["olive","graphite"],
     lcd_appearance:["light","dark","auto"], lcd_auto_source:["ha","sun","device"], lcd_particles:["dot","glow","packet"],
-    lcd_season_mode:["auto","manual"], lcd_manual_season:["summer","winter"] };
+    lcd_season_mode:["auto","manual"], lcd_manual_season:["summer","winter"],
+    lcd_night_winter:nightTimes(18 * 60), lcd_night_summer:nightTimes(21 * 60 + 30) };
   /*
    * 0.8.33 · «Майстерня»: personal options ordered by the card's sponsors. They are not for everyone,
    * so every option is OFF by default and only switched on by the user in «Т» → «Майстерня».
@@ -1418,6 +1428,22 @@
         <div class="history-chart" hidden></div>
       </section>
     </section>`;
+  }
+
+  // Sunrise and sunset (UTC milliseconds) for a day and a place: the usual NOAA approximation, about a minute off.
+  function sunTimes(date, latitude, longitude) {
+    const rad = Math.PI / 180, day = Math.round(date.getTime() / 864e5 + 2440587.5 - 2451545 - .0009 + longitude / 360);
+    const noonGuess = 2451545 + .0009 - longitude / 360 + day;
+    const mean = (357.5291 + .98560028 * (noonGuess - 2451545)) % 360;
+    const center = 1.9148 * Math.sin(mean * rad) + .02 * Math.sin(2 * mean * rad) + .0003 * Math.sin(3 * mean * rad);
+    const ecliptic = (mean + center + 180 + 102.9372) % 360;
+    const noon = noonGuess + .0053 * Math.sin(mean * rad) - .0069 * Math.sin(2 * ecliptic * rad);
+    const declination = Math.asin(Math.sin(ecliptic * rad) * Math.sin(23.44 * rad));
+    const cosHour = (Math.sin(-.833 * rad) - Math.sin(latitude * rad) * Math.sin(declination)) / (Math.cos(latitude * rad) * Math.cos(declination));
+    if (!(Math.abs(cosHour) <= 1)) return null;
+    const half = Math.acos(cosHour) / rad / 360;
+    const toMs = julian => (julian - 2440587.5) * 864e5;
+    return { rise:toMs(noon - half), set:toMs(noon + half) };
   }
 
   function dateFormatter(locale, options, timeZone) {
@@ -3244,6 +3270,10 @@
       border:0; border-radius:8px; background:transparent; color:var(--ap-ink); font:inherit; font-size:13px; cursor:pointer;
     }
     .ap-seg button[aria-pressed="true"] { background:var(--ap-active); color:var(--ap-on); font-weight:650; }
+    .ap-time { align-items:center; }
+    .ap-time .ap-step { flex:0 0 46px; font-size:20px; font-weight:700; }
+    .ap-time .ap-step:disabled { opacity:.35; cursor:default; }
+    .ap-time output { flex:1; text-align:center; font-size:17px; font-weight:750; font-variant-numeric:tabular-nums; color:var(--ap-ink); }
     .ap-seg svg { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
     .ap-swatches { display:flex; align-items:center; gap:10px; }
     .ap-swatches button {
@@ -7153,7 +7183,7 @@ ${gridStyles}
       // Reuse setConfig so paths, icons, menus and graphs all get the same theme immediately.
       this.setConfig(this.sourceConfig ?? this.config);
       const focused = this.shadowRoot.activeElement;
-      const selector = focused?.dataset.visualKey ? `[data-visual-key="${focused.dataset.visualKey}"][data-visual-value="${focused.dataset.visualValue}"]`
+      const selector = focused?.dataset.step ? `[data-step="${focused.dataset.step}"]` : focused?.dataset.visualKey ? `[data-visual-key="${focused.dataset.visualKey}"][data-visual-value="${focused.dataset.visualValue}"]`
         : "[data-visual-reset]";
       this.renderAppearance();
       this.appearanceDialog.querySelector(selector)?.focus({ preventScroll:true });
@@ -7190,7 +7220,7 @@ ${gridStyles}
       if (!this.isConnected || !this.config || !this.appearanceDialog.hidden) return;
       // 0.8.48 · An open panel value window would stay under the menu, so close it first.
       if (this.panelDialogState) { this.panelDialogState = null; this.renderPanelDialog(); }
-      this.apTab = this.apTab === "motion" || this.apTab === "workshop" ? this.apTab : "themes";
+      this.apTab = ["motion", "night", "workshop"].includes(this.apTab) ? this.apTab : "themes";
       this.workshopView = this.apTab === "workshop" ? "list" : null;
       this.renderAppearance();
       const card = this.haCard.getBoundingClientRect();
@@ -7237,12 +7267,30 @@ ${gridStyles}
       const britain = '<svg viewBox="0 0 60 30" aria-hidden="true"><path d="M0 0h60v30H0z" fill="#012169"/><path d="M0 0l60 30M60 0L0 30" stroke="#fff" stroke-width="6"/><path d="M0 0l60 30M60 0L0 30" stroke="#c8102e" stroke-width="2.4"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#c8102e" stroke-width="6"/></svg>';
       // Common options first; options that only the ТЕХНіКА theme has always go below them.
       const latest = this.updateAvailable() ? this.latestRelease : null;
-      const tab = ["themes", "motion", "workshop"].includes(this.apTab) ? this.apTab : "themes";
-      const tabButton = (id, text) => `<button type="button" role="tab" data-ap-tab="${id}" ${this.gridInverter && id === "workshop" ? "hidden" : ""} aria-selected="${tab === id}">${text}</button>`;
+      const tab = ["themes", "motion", "night", "workshop"].includes(this.apTab) ? this.apTab : "themes";
+      const tabButton = (id, text) => `<button type="button" role="tab" data-ap-tab="${id}" ${(this.gridInverter ? id === "workshop" : id === "night") ? "hidden" : ""} aria-selected="${tab === id}">${text}</button>`;
       const show3d = config.lcd_theme === "3d" && !this.missing3dFiles;
       const showSeason = this.gridInverter && show3d && config.lcd_scene3d === "scene";
       let body;
       if (tab === "workshop") body = `<div class="ap-ws">${this.workshopMarkup()}</div>`;
+      else if (tab === "night") {
+        // Night start for the GEN landscape: − and + move through the allowed times, 30 minutes a step.
+        const stepper = (key, label) => {
+          const values = visualValues[key], current = values.includes(config[key]) ? config[key] : nightDefaults[key], index = values.indexOf(current);
+          const step = (delta, text, aria) => {
+            const next = values[index + delta];
+            return `<button type="button" class="ap-step" data-step="${key}:${delta}" ${next ? `data-visual-key="${key}" data-visual-value="${next}"` : "disabled"} aria-label="${aria}">${text}</button>`;
+          };
+          return `<span class="ap-label" id="ap-${key}">${label}</span><div class="ap-seg ap-time" role="group" aria-labelledby="ap-${key}">
+            ${step(-1, "−", t("Earlier", "Раніше"))}<output aria-live="polite">${current}</output>${step(1, "+", t("Later", "Пізніше"))}</div>`;
+        };
+        body = `<div class="ap-grid">
+          ${stepper("lcd_night_winter", t("Winter night from", "Зима: ніч з"))}
+          ${stepper("lcd_night_summer", t("Summer night from", "Літо: ніч з"))}
+        </div>
+        <p class="ap-note">${t("Until this time the 3D scene shows the evening picture. The evening starts at sunset and the morning at sunrise in your town.",
+          "До цього часу 3D-сцена показує вечірню картинку. Вечір починається із заходом сонця, а ранок — зі сходом сонця у вашому місті.")}</p>`;
+      }
       else if (tab === "motion") {
         const rows = (show3d ? row("motion", t("Animation", "Анімація"), button("lcd_motion", "on", t("On", "Увімк.")) + button("lcd_motion", "off", t("Off", "Вимк."))) : "")
           + (technika ? row("particles", t("Flow", "Потоки"),
@@ -7281,7 +7329,7 @@ ${gridStyles}
           ${latest.url ? `<a href="${escapeHtml(latest.url)}" target="_blank" rel="noopener noreferrer">${t("What’s new ↗", "Що нового ↗")}</a>` : ""}</div>
           <button type="button" data-update-dismiss aria-label="${t("Hide until the next version", "Сховати до наступної версії")}" title="${t("Hide until the next version", "Сховати до наступної версії")}">×</button></div>` : ""}
         <div class="ap-tabs" role="tablist" aria-label="${t("Sections", "Розділи")}">
-          ${tabButton("themes", t("Themes", "Теми"))}${tabButton("motion", t("Motion", "Рух"))}${tabButton("workshop", `<span class="ap-workshop-t" aria-hidden="true">T</span>${t("Workshop", "Майстерня")}`)}
+          ${tabButton("themes", t("Themes", "Теми"))}${tabButton("motion", t("Motion", "Рух"))}${tabButton("night", t("Night", "Ніч"))}${tabButton("workshop", `<span class="ap-workshop-t" aria-hidden="true">T</span>${t("Workshop", "Майстерня")}`)}
         </div>
         <div class="ap-body" role="tabpanel">${body}</div>
         <div class="ap-footer">
@@ -7330,8 +7378,13 @@ ${gridStyles}
         const winter = lcd_season_mode === "manual" && visualValues.lcd_manual_season.includes(lcd_manual_season)
           ? lcd_manual_season === "winter" : dateWinter;
         const minutes = hour * 60 + Number(parts.minute);
-        const isNight = minutes >= (winter ? 22 * 60 + 30 : 23 * 60) || hour < (winter ? 5 : 4);
-        const phase = isNight ? "night" : hour >= (winter ? 17 : 21) ? "evening" : hour >= 13 ? "afternoon" : "day";
+        const nightKey = winter ? "lcd_night_winter" : "lcd_night_summer", visual = this.visualConfig();
+        const nightStart = nightStartMinutes(visualValues[nightKey].includes(visual[nightKey]) ? visual[nightKey] : nightDefaults[nightKey]);
+        // Morning and evening follow the real sunrise and sunset at the Home Assistant location (Kyiv when it has none).
+        const { rise, set } = this.sunMinutes(zone) ?? { rise:winter ? 5 * 60 : 4 * 60, set:winter ? 17 * 60 : 21 * 60 };
+        const morning = minutes < rise;
+        const isNight = minutes >= nightStart || (morning && minutes + 24 * 60 >= nightStart);
+        const phase = isNight ? "night" : minutes >= set || morning ? "evening" : minutes >= 13 * 60 ? "afternoon" : "day";
         const scene = this.dataset.look === "3d" && this.dataset.scene === "scene";
         this.toggleAttribute("data-heating-evening", hour >= 13 && (scene ? winter : dateWinter));
         if (force3d || this.clockWinter !== winter || this.clockScenePhase !== phase) {
@@ -7340,6 +7393,22 @@ ${gridStyles}
           this.update3d(force3d);
         }
       }
+    }
+
+    sunMinutes(zone) {
+      const config = this.hassData?.config ?? {};
+      const latitude = Number.isFinite(config.latitude) ? config.latitude : 50.45, longitude = Number.isFinite(config.longitude) ? config.longitude : 30.52;
+      const now = new Date(), dayKey = `${zone}|${latitude}|${longitude}|${now.toISOString().slice(0, 10)}`;
+      if (this.sunCache?.key === dayKey) return this.sunCache.value;
+      const times = sunTimes(now, latitude, longitude);
+      let value = null;
+      if (times) {
+        const formatter = dateFormatter("en-GB", { hour:"2-digit", minute:"2-digit", hourCycle:"h23" }, zone);
+        const local = ms => { const parts = Object.fromEntries(formatter.formatToParts(new Date(ms)).map(({ type, value }) => [type, value])); return Number(parts.hour) * 60 + Number(parts.minute); };
+        value = { rise:local(times.rise), set:local(times.set) };
+      }
+      this.sunCache = { key:dayKey, value };
+      return value;
     }
 
     openDetails(key) {
