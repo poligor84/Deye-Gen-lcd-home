@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.34";
+  const version = "GEN 3.7.35";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -28,13 +28,15 @@
     for (let minutes = from; minutes <= 25 * 60; minutes += 30) times.push(`${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`);
     return times;
   }
-  const nightDefaults = { lcd_night_winter:"22:30", lcd_night_summer:"23:00" };
+  const nightDefaults = { lcd_night_winter:"22:30", lcd_night_summer:"23:00", lcd_lunch:"13:00" };
   // "00:30" after midnight counts as 24:30, so the evening keeps going until then.
   const nightStartMinutes = time => { const [hour, minute] = time.split(":").map(Number); return (hour < 12 ? hour + 24 : hour) * 60 + minute; };
   const visualValues = { lcd_scene3d:["scene","separate"], lcd_motion:["on","off"], lcd_theme:["classic","technika","3d"], lcd_palette:["olive","graphite"],
     lcd_appearance:["light","dark","auto"], lcd_auto_source:["ha","sun","device"], lcd_particles:["dot","glow","packet"],
     lcd_season_mode:["auto","manual"], lcd_manual_season:["summer","winter"],
-    lcd_night_winter:nightTimes(18 * 60), lcd_night_summer:nightTimes(21 * 60 + 30) };
+    lcd_night_winter:nightTimes(18 * 60), lcd_night_summer:nightTimes(21 * 60 + 30),
+    // Lunch: from this time the day picture changes to the afternoon one (11:00–16:00, 30 minutes a step).
+    lcd_lunch:nightTimes(11 * 60).filter(time => time >= "11:00" && time <= "16:00") };
   /*
    * 0.8.33 · «Майстерня»: personal options ordered by the card's sponsors. They are not for everyone,
    * so every option is OFF by default and only switched on by the user in «Т» → «Майстерня».
@@ -7287,9 +7289,10 @@ ${gridStyles}
         body = `<div class="ap-grid">
           ${stepper("lcd_night_winter", t("Winter night from", "Зима: ніч з"))}
           ${stepper("lcd_night_summer", t("Summer night from", "Літо: ніч з"))}
+          ${stepper("lcd_lunch", t("Afternoon from", "Обід з"))}
         </div>
-        <p class="ap-note">${t("Until this time the 3D scene shows the evening picture. The evening starts at sunset and the morning at sunrise in your town.",
-          "До цього часу 3D-сцена показує вечірню картинку. Вечір починається із заходом сонця, а ранок — зі сходом сонця у вашому місті.")}</p>`;
+        <p class="ap-note">${t("Until the night time the 3D scene shows the evening picture, and from the afternoon time the afternoon one. The evening starts at sunset and the morning at sunrise in your town.",
+          "До часу ночі 3D-сцена показує вечірню картинку, а з часу обіду — обідню. Вечір починається із заходом сонця, а ранок — зі сходом сонця у вашому місті.")}</p>`;
       }
       else if (tab === "motion") {
         const rows = (show3d ? row("motion", t("Animation", "Анімація"), button("lcd_motion", "on", t("On", "Увімк.")) + button("lcd_motion", "off", t("Off", "Вимк."))) : "")
@@ -7380,11 +7383,12 @@ ${gridStyles}
         const minutes = hour * 60 + Number(parts.minute);
         const nightKey = winter ? "lcd_night_winter" : "lcd_night_summer", visual = this.visualConfig();
         const nightStart = nightStartMinutes(visualValues[nightKey].includes(visual[nightKey]) ? visual[nightKey] : nightDefaults[nightKey]);
+        const [lunchHour, lunchMinute] = (visualValues.lcd_lunch.includes(visual.lcd_lunch) ? visual.lcd_lunch : nightDefaults.lcd_lunch).split(":").map(Number);
         // Morning and evening follow the real sunrise and sunset at the Home Assistant location (Kyiv when it has none).
         const { rise, set } = this.sunMinutes(zone) ?? { rise:winter ? 5 * 60 : 4 * 60, set:winter ? 17 * 60 : 21 * 60 };
         const morning = minutes < rise;
         const isNight = minutes >= nightStart || (morning && minutes + 24 * 60 >= nightStart);
-        const phase = isNight ? "night" : minutes >= set || morning ? "evening" : minutes >= 13 * 60 ? "afternoon" : "day";
+        const phase = isNight ? "night" : minutes >= set || morning ? "evening" : minutes >= lunchHour * 60 + lunchMinute ? "afternoon" : "day";
         const scene = this.dataset.look === "3d" && this.dataset.scene === "scene";
         this.toggleAttribute("data-heating-evening", hour >= 13 && (scene ? winter : dateWinter));
         if (force3d || this.clockWinter !== winter || this.clockScenePhase !== phase) {
