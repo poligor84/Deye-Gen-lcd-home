@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.35";
+  const version = "GEN 3.7.36";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -103,6 +103,9 @@
   const acSources = ["grid", "load"];
   const screenWhite = "#ffffff";
   const flowThreshold = 5;
+  // Flow particles: speed in SVG units per second (quiet line → busy line) and the longest gap between particles.
+  const flowParticleSpeed = { min:15, max:35 };
+  const flowParticleSpacing = 120;
   const solisStandbyWatts = 50;
   const gridOffVoltage = 20;
   const pvInputs = [1, 2, 3, 4, 5, 6];
@@ -8524,8 +8527,11 @@ ${gridStyles}
         const track = wire.querySelector(".wire-track");
         if (!state.length || state.track !== track) { state.track = track; state.length = track.getTotalLength(); }
         const share = Math.min(1, Math.max(.05, (this.flowPower?.[name] ?? 0) / Math.max(1, (this.scale || 1) * 1000)));
-        const duration = 3.4 - 2.2 * share;
-        const count = Math.max(1, Math.round(1 + share * 3));
+        // 3.7.36 · particles move at one calm speed (SVG units per second) on every line, so long lines no longer race;
+        // a long line gets an extra particle so it does not look empty.
+        const speed = flowParticleSpeed.min + (flowParticleSpeed.max - flowParticleSpeed.min) * share;
+        const duration = Math.max(1.5, state.length / speed);
+        const count = Math.max(Math.round(1 + share * 3), Math.round(state.length / flowParticleSpacing));
         state.phase = (state.phase + dt / duration) % 1;
         const key = `${style}|${count}|${appearance}`;
         if (layer.dataset.key !== key) {
