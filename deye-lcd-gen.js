@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.36";
+  const version = "GEN 3.7.37";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -7399,6 +7399,7 @@ ${gridStyles}
           this.clockScenePhase = phase;
           this.update3d(force3d);
         }
+        else this.retryMissingPictures();
       }
     }
 
@@ -8838,8 +8839,8 @@ ${gridStyles}
       const winter = landscape && Boolean(this.clockWinter);
       const sunNight = this.hassData?.states?.["sun.sun"]?.state === "below_horizon";
       let time = landscape ? this.clockScenePhase ?? "day" : sunNight ? "night" : "day";
-      if (time === "afternoon" && (winter ? this.missingWinterAfternoon3d : this.missingAfternoon3d)) time = "day";
-      if (time === "evening" && winter && this.missingWinterEvening3d) time = "night";
+      if (time === "afternoon" && this.pictureMissing(winter ? "missingWinterAfternoon3d" : "missingAfternoon3d")) time = "day";
+      if (time === "evening" && winter && this.pictureMissing("missingWinterEvening3d")) time = "night";
       const night = time === "night" || time === "evening";
       const outage = Boolean(this.gridOff3d);
       if (!force && this.time3d === time && this.winter3d === winter && this.scene3d === scene && this.outage3d === outage) return;
@@ -8864,7 +8865,7 @@ ${gridStyles}
         }
         // 0.8.37 · No grid: the scene and the grid picture show the repair crew at the poles.
         if (image.hasAttribute("data-scene3d")) {
-          const backgroundTime = landscape && !winter && time === "evening" && this.missingSummerEvening3d ? "night" : time;
+          const backgroundTime = landscape && !winter && time === "evening" && this.pictureMissing("missingSummerEvening3d") ? "night" : time;
           const sceneName = landscape ? `gen-scene${winter ? "-winter" : ""}_${backgroundTime}` : `scene_${time}_summer${outage ? "_outage" : ""}`;
           image.setAttribute("href", asset3d(sceneName));
         }
@@ -8874,22 +8875,35 @@ ${gridStyles}
       }
     }
 
+    // 3.7.37 · A picture that failed once (phone asleep, network blip) is only skipped for a while, then loaded again,
+    // so the winter evening no longer stays on the late-night picture until the page is reloaded.
+    pictureMissing(flag) { return (this[flag] ?? 0) > Date.now(); }
+
+    retryMissingPictures() {
+      const flags = ["missingSummerEvening3d", "missingAfternoon3d", "missingWinterAfternoon3d", "missingWinterEvening3d"];
+      const expired = flags.filter(flag => this[flag] && !this.pictureMissing(flag));
+      if (!expired.length) return;
+      for (const flag of expired) delete this[flag];
+      this.update3d(true);
+    }
+
     missing3d(image) {
       if (this.missing3dFiles || this.dataset.look !== "3d") return;
+      const retryAt = Date.now() + 2 * 60 * 1000;
       const file = image.getAttribute("href")?.split("?")[0].split("/").at(-1);
       if (file === "3d-gen-scene_evening.webp") {
-        this.missingSummerEvening3d = true;
+        this.missingSummerEvening3d = retryAt;
         this.update3d(true);
         return;
       }
       if (file === "3d-gen-scene_afternoon.webp") {
-        this.missingAfternoon3d = true;
+        this.missingAfternoon3d = retryAt;
         this.update3d();
         return;
       }
       if (file === "3d-gen-scene-winter_afternoon.webp" || file === "3d-gen-scene-winter_evening.webp") {
-        if (file.endsWith("_afternoon.webp")) this.missingWinterAfternoon3d = true;
-        else this.missingWinterEvening3d = true;
+        if (file.endsWith("_afternoon.webp")) this.missingWinterAfternoon3d = retryAt;
+        else this.missingWinterEvening3d = retryAt;
         this.update3d();
         return;
       }
