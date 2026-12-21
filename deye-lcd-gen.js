@@ -12,7 +12,7 @@
   const classicCardTag = "deye-lcd-tehnika-original";
   if (customElements.get(cardTag)) return;
 
-  const version = "GEN 3.7.39";
+  const version = "GEN 3.7.40";
   const currentVersion = version.replace(/^[^\d]*/, "");
   const models = [3, 5, 6, 8, 10, 12, 15, 20, 30, 80, 160];
   const defaultModel = 8;
@@ -8891,48 +8891,52 @@ ${gridStyles}
       image.genSceneRetrying = true;
       const file = url.split("?")[0].split("/").at(-1);
       const expected = sceneFileSizes[file];
-      const sources = [
-        { href:url, cache:"default" },
-        { href:`${url}&retry=1`, cache:"reload" },
-        { href:`${githubFiles}${file}`, cache:"default" },
-        { href:`${url}&retry=2`, cache:"reload" },
-        { href:`${githubFiles}${file}`, cache:"reload" },
-      ];
+      // 3.7.40 · Once the copy in Home Assistant has come out broken, this device starts with the GitHub copy
+      // for that picture (until the next card version), and a stuck download is given up after 8 s, not 20.
+      const badKey = `${cardTag}:bad-local:${file}`;
+      let knownBad = false;
+      try { knownBad = localStorage.getItem(badKey) === currentVersion; } catch { /* no browser store */ }
+      const local = [{ href:url, cache:"default", wait:8000 }, { href:`${url}&retry=1`, cache:"reload", wait:20000 }];
+      const github = [{ href:`${githubFiles}${file}`, cache:"default", wait:20000, github:true }, { href:`${githubFiles}${file}`, cache:"reload", wait:20000, github:true }];
+      const sources = knownBad ? [github[0], local[0], github[1], local[1]] : [local[0], github[0], local[1], github[1]];
+      // With no picture on screen yet, the first copy goes up at once, so the card is never left without a background.
+      // 3.7.40 · The checked file is shown by its own address (not a temporary copy in memory), so it stays on screen.
+      if (!image.getAttribute("href")) image.setAttribute("href", sources[0].href);
       let attempt = 0;
       const start = async () => {
         if (image.genSceneUrl !== url) return;
-        const { href, cache } = sources[attempt];
+        const { href, cache, wait, github: fromGithub } = sources[attempt];
         attempt += 1;
         const abort = new AbortController();
-        const timer = setTimeout(() => abort.abort(), 20000);
-        let shown = null;
+        const timer = setTimeout(() => abort.abort(), wait);
+        let good = false;
         try {
           const response = await fetch(href, { cache, signal:abort.signal });
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
           const blob = await response.blob();
           if (expected && blob.size !== expected) throw new Error(`size ${blob.size} of ${expected}`);
-          shown = URL.createObjectURL(blob);
+          // The whole file has arrived and is now in the browser's store, so the picture below takes it from there.
           const check = new Image();
-          check.src = shown;
+          check.src = href;
           await check.decode();
+          good = true;
         } catch (error) {
-          if (shown) URL.revokeObjectURL(shown);
-          shown = null;
           console.info(`${cardTag}: ${file} attempt ${attempt} failed (${error?.message ?? error})`);
         } finally {
           clearTimeout(timer);
         }
-        if (image.genSceneUrl !== url) { if (shown) URL.revokeObjectURL(shown); return; }
-        if (shown) {
+        if (image.genSceneUrl !== url) return;
+        if (good) {
+          try {
+            if (fromGithub) { if (attempt > 1) localStorage.setItem(badKey, currentVersion); }
+            else localStorage.removeItem(badKey);
+          } catch { /* no browser store */ }
           image.genSceneRetrying = false;
-          const old = image.genSceneBlob;
-          image.genSceneBlob = shown;
           image.genSceneFile = file;
-          image.setAttribute("href", shown);
-          if (old) setTimeout(() => URL.revokeObjectURL(old), 1000);
+          if (image.getAttribute("href") !== href) image.setAttribute("href", href);
           return;
         }
-        if (attempt < sources.length) { setTimeout(start, Math.min(3000 * attempt, 15000)); return; }
+        if (attempt < sources.length) { setTimeout(start, Math.min(2000 * attempt, 10000)); return; }
         // Every copy failed: the picture's usual error handling (fallback picture, retry in 2 minutes) takes over.
         image.genSceneRetrying = false;
         image.genSceneFile = null;
